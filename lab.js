@@ -305,12 +305,12 @@ async function openAnalyze(fen,flip){
     const t=terminal(g);
     if(t){setBar($('#evb',root),t,board.flip);$('#anD',root).textContent=g.in_checkmate()?'Checkmate.':'Game over: draw.';$('#anL',root).innerHTML='';return}
     const fen=g.fen();let lastDraw=0;
-    const show=(lines,depth)=>{if(my!==token)return;const now=performance.now();if(now-lastDraw<120&&depth<18)return;lastDraw=now;
+    const show=(lines,depth,final)=>{if(my!==token)return;const now=performance.now();if(now-lastDraw<120&&!final)return;lastDraw=now;
       setBar($('#evb',root),lines[0],board.flip);A.bestNow=lines[0]&&lines[0].pv[0];
       if(A.bestNow)board.arrows=[[A.bestNow.slice(0,2),A.bestNow.slice(2,4),'#3d9a5a']],board.draw();
       $('#anD',root).textContent='Stockfish · depth '+depth;
       $('#anL',root).innerHTML=lines.map(L=>`<div class="line"><span class="ev">${esc(evTxt(L))}</span><span class="pv">${esc(pvSan(fen,L.pv))}</span></div>`).join('')};
-    Eng.search({fen,depth:18,multipv:3,onInfo:show,cancelled:()=>my!==token}).then(r=>{if(r&&my===token&&r.lines.length)show(r.lines,99)}).catch(e=>{$('#anD',root).textContent=e.message});
+    Eng.search({fen,depth:18,multipv:3,onInfo:show,cancelled:()=>my!==token}).then(r=>{if(r&&my===token&&r.lines.length)show(r.lines,Math.max(...r.lines.map(l=>l.depth||0)),true)}).catch(e=>{$('#anD',root).textContent=e.message});
   };
   A.upd();
 }
