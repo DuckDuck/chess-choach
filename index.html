@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chess Coach</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a friendly, sharp coach reading your scoresheet.
+   IDEA: the board itself — green and light squares, a clipboard of findings.
+   PICTURE: your rating line drawn large across the page.
+   COLOUR/TYPE: board green #4e7837 dominant, light square #ebecd0 support, gold #f2b632 accent; Sora + Inter.
+   LAYOUT: slim toolbar (search + account), link card, ratings, notes, chart, openings, endings, games. */
+:root{color-scheme:light dark;--bg:light-dark(#f7f7f2,#14170f);--card:light-dark(#fff,#1d2216);--ink:light-dark(#1b1f14,#eceee4);--mute:light-dark(#5d6452,#a3ab95);--line:light-dark(#e2e4d6,#2d3424);--green:#4e7837;--sq:#ebecd0;--gold:#f2b632;--win:light-dark(#3d7a2a,#86c46a);--loss:light-dark(#b3361f,#f08a72);--draw:light-dark(#7b7f70,#a7ab9c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h2,h3{font-family:Sora,Inter,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+h2{font-size:22px;margin-bottom:14px}
+.band{padding:clamp(20px,3vw,40px) max(5vw,16px)}.wrap{max-width:1240px;margin:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.mute{color:var(--mute)}.small{font-size:13px}
+.fig{position:relative;min-height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.scroll{overflow-x:auto}
+button,input,select{font:inherit;font-size:16px;min-height:44px;border-radius:10px}
+input,select{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px}
+.btn{border:0;padding:0 18px;background:var(--green);color:#fff;font-weight:600;cursor:pointer}
+.btn.gold{background:var(--gold);color:#1b1f14}.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.6;cursor:wait}
+.link{background:none;border:0;color:var(--green);text-decoration:underline;cursor:pointer;padding:0;min-height:0;font-weight:500}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.bar{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:10px max(5vw,16px)}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+#f{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 420px}
+#welcome{max-width:560px;margin:8vh auto;text-align:center}
+#welcome h2{font-size:clamp(28px,4vw,40px)}
+#welcome p{margin:0 0 20px}
+#acctBox{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:20px;background:var(--sq);color:#1b1f14;font-size:14px;font-weight:600}
+#status{min-height:24px;font-weight:500;margin-bottom:12px}
+.who{display:flex;align-items:center;gap:14px;margin-bottom:20px}
+.who img{width:52px;height:52px;border-radius:10px;background:var(--sq);object-fit:cover}
+</style>
+<nav class="bar"><div class="wrap">
+  <form id="f" autocomplete="off" hidden>
+    <select id="months" aria-label="How far back">
+      <option value="1">Last month</option><option value="3" selected>Last 3 months</option><option value="6">Last 6 months</option><option value="12">Last 12 months</option>
+    </select>
+    <button class="btn gold" id="go">Load my games</button>
+  </form>
+  <div id="acctBox"></div>
+</div></nav>
+
+<style>
+#linkCard{margin-bottom:20px;max-width:720px}
+#linkCard form{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#linkCard form input{flex:1 1 220px}
+.err{color:var(--loss);font-weight:500;margin:8px 0 0}
+</style>
+<main class="band"><div class="wrap">
+  <div id="status" role="status"></div>
+
+  <section class="card" id="welcome" hidden>
+    <h2>See where you win and lose</h2>
+    <p class="mute">Create a free account and link your Chess.com username to get your ratings, coach notes, opening scores and recent games.</p>
+    <button class="btn" id="wsu">Sign up</button> <button class="btn ghost" id="wli">Log in</button>
+  </section>
+
+  <section class="card" id="linkCard" hidden>
+    <h2>Link your Chess.com account</h2>
+    <p class="mute" style="margin:0">Once linked, your games load as soon as you log in.</p>
+    <form id="lf" autocomplete="off">
+      <input id="lu" placeholder="Your Chess.com username" aria-label="Your Chess.com username" required spellcheck="false">
+      <button class="btn" id="lbtn">Link account</button>
+      <button type="button" class="btn ghost" id="lcancel" hidden>Cancel</button>
+    </form>
+    <p class="err" id="lerr"></p>
+  </section>
+
+  <div id="who"></div>
+</div></main>
+
+<style>
+dialog{border:0;border-radius:16px;padding:0;width:min(420px,92vw);background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(20,30,12,.55)}
+dialog form{padding:26px;display:grid;gap:12px}
+dialog label{display:grid;gap:4px;font-weight:500;font-size:14px}
+.dtop{display:flex;justify-content:space-between;align-items:center}
+.x{background:none;border:0;font-size:26px;color:var(--mute);cursor:pointer;min-width:44px}
+</style>
+<dialog id="dlg">
+  <form id="af" novalidate>
+    <div class="dtop"><h2 id="dt" style="margin:0">Create account</h2><button type="button" class="x" id="dclose" aria-label="Close">×</button></div>
+    <label>Email<input id="ae" type="email" autocomplete="email" required></label>
+    <label>Password<input id="ap" type="password" autocomplete="new-password" minlength="6" required></label>
+    <button class="btn" id="asub">Create account</button>
+    <p class="err" id="aerr" style="margin:0"></p>
+    <p class="small" style="margin:0"><span id="aswap">Already have an account?</span> <button type="button" class="link" id="aswapb">Log in</button></p>
+    <p class="small mute" id="amode" style="margin:0"></p>
+  </form>
+</dialog>
+
+<style>
+#out{padding-top:0}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+.tabs button{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 16px;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
+.rates{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:24px}
+.rate b{display:block;font:800 clamp(26px,3vw,34px) Sora,sans-serif}
+.rate span{display:block}
+.rh{display:flex!important;align-items:center;gap:8px;font-weight:600;color:var(--ink)}
+.ic{width:26px;height:26px;flex:none}
+.tabs .ic{width:20px;height:20px;vertical-align:-5px;margin-right:6px}
+.av{width:28px;height:28px;border-radius:6px;flex:none;display:inline-grid;place-items:center;background:var(--sq);color:#1b1f14;font-weight:700;font-size:13px;overflow:hidden;vertical-align:middle;margin-right:8px}
+.av img{width:100%;height:100%;object-fit:cover;display:block}
+.chip .av{width:22px;height:22px;margin:0 0 0 -6px;font-size:11px;border-radius:50%;background:#fff}
+.rec{display:flex!important;gap:10px;margin-top:6px;font-size:13px;font-weight:600}
+.rec .w{color:var(--win)}.rec .l{color:var(--loss)}.rec .d{color:var(--draw)}
+.rate .wdl{height:8px;margin:6px 0 0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px;margin-bottom:20px}
+.tips{list-style:none;padding:0;margin:0;display:grid;gap:12px}
+.tips li{padding-left:28px;position:relative}
+.tips li::before{content:"";position:absolute;left:0;top:6px;width:14px;height:14px;border-radius:3px;background:var(--gold)}
+.wdl{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:8px 0 4px;background:var(--line)}
+.wdl i{display:block}
+.big{font:800 40px Sora,sans-serif}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:13px}
+td.n,th.n{text-align:right;white-space:nowrap}
+.res{display:inline-block;width:26px;text-align:center;border-radius:6px;font-weight:700;color:#fff}
+.W{background:var(--win)}.L{background:var(--loss)}.D{background:var(--draw)}
+a{color:var(--green)}
+.bar2{height:10px;border-radius:5px;background:var(--loss)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<section id="out" class="band" hidden><div class="wrap">
+  <div class="rates" id="rates"></div>
+  <div class="tabs" id="tabs" role="group" aria-label="Time control"></div>
+  <div class="grid2">
+    <section class="card"><h2>Coach notes</h2><ul class="tips" id="tips"></ul></section>
+    <section class="card"><h2>Results</h2><div id="sum"></div></section>
+  </div>
+  <section class="card" style="margin-bottom:20px"><h2 id="chartT">Rating over these games</h2><div class="fig"><svg id="chart" role="img" aria-label="Rating chart"></svg></div></section>
+  <div class="grid2">
+    <section class="card"><h2>Your openings</h2><p class="mute small">Score = wins + half the draws. Openings with 3 or more games.</p><div class="scroll"><table class="stack" id="open"></table></div></section>
+    <section class="card"><h2>How you lose</h2><div id="lose"></div></section>
+  </div>
+  <section class="card"><h2>Recent games</h2><div class="scroll"><table class="stack" id="games"></table></div></section>
+</div></section>
+
+<footer class="band mute small"><div class="wrap">Data from the <a href="https://www.chess.com/news/view/published-data-api">Chess.com Published-Data API</a>. Recent games can take a few minutes to appear there.</div></footer>
+
+<script>
+{
+/* ===== ACCOUNTS =====
+   Leave these blank and accounts are saved in this browser only.
+   For real accounts that work on any device, paste your Supabase project URL and anon key here
+   (Supabase dashboard → Project Settings → API). */
+const SUPABASE_URL='https://lobevnuokyvhgcejdznh.supabase.co';
+const SUPABASE_ANON_KEY='';
+
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(_){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}};
+
+async function sha(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+const rnd=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(x=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x%32]).join('');
+
+const av=n=>{n=String(n||'?');return `<span class="av" data-av="${esc(n.toLowerCase())}">${esc(n[0].toUpperCase())}</span>`};
+const AVC=ls.get('cc_av',{});
+async function fillAv(){
+  if(window.__PREVIEW)return;
+  const els=[...document.querySelectorAll('.av[data-av]')],names=[...new Set(els.map(e=>e.dataset.av))];
+  const apply=n=>{const u=AVC[n];if(!u)return;for(const e of document.querySelectorAll('.av[data-av]'))if(e.dataset.av===n&&!e.querySelector('img')){const i=new Image();i.alt='';i.onload=()=>{e.textContent='';e.appendChild(i)};i.src=u}};
+  names.forEach(apply);
+  const todo=names.filter(n=>!(n in AVC));
+  const work=async()=>{while(todo.length){const n=todo.shift();try{const p=await j(API+encodeURIComponent(n));AVC[n]=p.avatar||''}catch(err){if(err.message==='404')AVC[n]=''}apply(n)}};
+  await Promise.all([work(),work(),work()]);ls.set('cc_av',AVC);
+}
+const LocalStore={
+  remote:false,
+  async current(){const e=ls.get('cc_session',null),a=ls.get('cc_accounts',{});return e&&a[e]?{email:e,chess:a[e].chess||'',verified:!!a[e].verified}:null},
+  async signUp(email,pw){const a=ls.get('cc_accounts',{});if(a[email])throw new Error('An account with that email already exists. Log in instead.');const salt=rnd(12);a[email]={salt,hash:await sha(salt+pw)};ls.set('cc_accounts',a);ls.set('cc_session',email);return {}},
+  async signIn(email,pw){const a=ls.get('cc_accounts',{})[email];if(!a||a.hash!==await sha(a.salt+pw))throw new Error('Wrong email or password.');ls.set('cc_session',email)},
+  async signOut(){ls.set('cc_session',null)},
+  async setChess(name,verified){const e=ls.get('cc_session',null),a=ls.get('cc_accounts',{});if(!e||!a[e])throw new Error('Log in first.');a[e].chess=name;a[e].verified=verified;ls.set('cc_accounts',a)}
+};
+
+function SupaStore(sb){return{
+  remote:true,
+  async current(){const {data:{session}}=await sb.auth.getSession();if(!session)return null;
+    const {data,error}=await sb.from('profiles').select('chess_username,verified').eq('id',session.user.id).maybeSingle();
+    if(error)console.warn(error);return {email:session.user.email,chess:data?data.chess_username||'':'',verified:!!(data&&data.verified)}},
+  async signUp(email,password){const {data,error}=await sb.auth.signUp({email,password});if(error)throw error;return {confirm:!data.session}},
+  async signIn(email,password){const {error}=await sb.auth.signInWithPassword({email,password});if(error)throw new Error(error.message==='Invalid login credentials'?'Wrong email or password.':error.message)},
+  async signOut(){await sb.auth.signOut()},
+  async setChess(name,verified){const {data:{user}}=await sb.auth.getUser();if(!user)throw new Error('Log in first.');
+    const {error}=await sb.from('profiles').upsert({id:user.id,chess_username:name,verified,updated_at:new Date().toISOString()});if(error)throw error}
+}}
+
+let Store=LocalStore,me=null,editing=false;
+
+async function initStore(){
+  if(!SUPABASE_URL||!SUPABASE_ANON_KEY)return;
+  await new Promise((ok,bad)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';s.onload=ok;s.onerror=()=>bad(new Error('Could not load the account service.'));document.head.appendChild(s)});
+  Store=SupaStore(window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY));
+}
+
+function renderAcct(){
+  const box=$('#acctBox');
+  if(me){
+    box.innerHTML=`${me.chess?`<span class="chip">${av(me.chess)}${esc(me.chess)}</span><button class="link" id="chg">Change</button>`:''}<span class="small mute">${esc(me.email)}</span><button class="btn ghost" id="out1">Log out</button>`;
+  }else{
+    box.innerHTML=`<button class="btn ghost" id="li">Log in</button><button class="btn" id="su">Sign up</button>`;
+  }
+  $('#welcome').hidden=!!me;
+  $('#f').hidden=!(me&&me.chess);
+  if(!me||!me.chess){$('#out').hidden=true;$('#who').innerHTML=''}
+  fillAv();
+  const show=me&&(!me.chess||editing);
+  $('#linkCard').hidden=!show;
+  if(show)$('#lcancel').hidden=!me.chess;
+}
+
+async function refreshMe(autoload){
+  me=await Store.current().catch(()=>null);
+  renderAcct();
+  if(autoload&&me&&me.chess)analyze(me.chess);
+}
+
+// auth dialog
+let mode='signup';
+function openDlg(m){mode=m;$('#aerr').textContent='';
+  $('#dt').textContent=m==='signup'?'Create account':'Log in';$('#asub').textContent=m==='signup'?'Create account':'Log in';
+  $('#aswap').textContent=m==='signup'?'Already have an account?':'New here?';$('#aswapb').textContent=m==='signup'?'Log in':'Create an account';
+  $('#ap').autocomplete=m==='signup'?'new-password':'current-password';
+  $('#amode').textContent=Store.remote?'':'Accounts are saved in this browser on this device only.';
+  $('#dlg').showModal();$('#ae').focus()}
+$('#acctBox').addEventListener('click',async e=>{
+  const id=e.target.id;
+  if(id==='li')openDlg('login');
+  if(id==='su')openDlg('signup');
+  if(id==='out1'){await Store.signOut();me=null;editing=false;renderAcct();status('Logged out.')}
+  if(id==='chg'){editing=true;$('#lu').value=me.chess;renderAcct();$('#lu').focus()}
+});
+$('#dclose').onclick=()=>$('#dlg').close();
+$('#aswapb').onclick=()=>openDlg(mode==='signup'?'login':'signup');
+$('#af').addEventListener('submit',async e=>{
+  e.preventDefault();const email=$('#ae').value.trim().toLowerCase(),pw=$('#ap').value;
+  if(!/^\S+@\S+\.\S+$/.test(email))return $('#aerr').textContent='Enter a valid email.';
+  if(pw.length<6)return $('#aerr').textContent='Password needs at least 6 characters.';
+  $('#asub').disabled=true;$('#aerr').textContent='';
+  try{
+    if(mode==='signup'){const r=await Store.signUp(email,pw);if(r.confirm){$('#dlg').close();status('Check your email to confirm your account, then log in.');return}}
+    else await Store.signIn(email,pw);
+    $('#dlg').close();$('#ap').value='';
+    await refreshMe(true);
+    status(me&&me.chess?'Welcome back.':'You\'re in. Now link your Chess.com username.');
+    if(me&&!me.chess)$('#lu').focus();
+  }catch(err){$('#aerr').textContent=err.message||'Something went wrong.'}
+  finally{$('#asub').disabled=false}
+});
+
+// linking
+$('#lf').addEventListener('submit',async e=>{
+  e.preventDefault();$('#lerr').textContent='';
+  const u=$('#lu').value.trim().toLowerCase();if(!u)return;
+  $('#lbtn').disabled=true;
+  try{
+    try{await j(API+encodeURIComponent(u))}catch(err){throw new Error(err.message==='404'?'No Chess.com player named "'+u+'".':err.message)}
+    await Store.setChess(u,false);editing=false;
+    await refreshMe(false);status('Linked to '+u+'.');analyze(u);
+  }catch(err){$('#lerr').textContent=err.message}
+  finally{$('#lbtn').disabled=false}
+});
+$('#lcancel').onclick=()=>{editing=false;$('#lerr').textContent='';renderAcct()};
+
+/* ===== ANALYSIS ===== */
+const API='https://api.chess.com/pub/player/';
+const DRAWS=new Set(['agreed','repetition','stalemate','insufficient','50move','timevsinsufficient']);
+const CAUSE={checkmated:'Checkmated',resigned:'Resigned',timeout:'Ran out of time',abandoned:'Abandoned',lose:'Lost',kingofthehill:'King of the hill',threecheck:'Three-check'};
+const ICON={
+ rapid:'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="8" fill="#6ca34a"/><circle cx="12" cy="13.5" r="5.8" fill="#fff"/><rect x="10.3" y="2" width="3.4" height="3" rx="1" fill="#6ca34a"/><path d="M12 13.5V9.6M12 13.5l2.6 1.6" stroke="#2f4a21" stroke-width="1.8" stroke-linecap="round"/></svg>',
+ blitz:'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.6 2 5 13.4h5.6L9.4 22l9.6-12.4h-5.8z" fill="#f2b632" stroke="#c98d0e" stroke-width="1" stroke-linejoin="round"/></svg>',
+ bullet:'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(45 12 12)"><path d="M9 9.5c0-4 1.4-6.8 3-7.5 1.6.7 3 3.5 3 7.5z" fill="#d9a441"/><rect x="9" y="9.5" width="6" height="10" rx="1" fill="#b8792a"/><rect x="8.4" y="19" width="7.2" height="2.6" rx="1" fill="#8a5719"/></g></svg>',
+ daily:'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g stroke="#f0a020" stroke-width="2" stroke-linecap="round"><path d="M12 1.8v2.6M12 19.6v2.6M1.8 12h2.6M19.6 12h2.6M4.8 4.8l1.8 1.8M17.4 17.4l1.8 1.8M4.8 19.2l1.8-1.8M17.4 6.6l1.8-1.8"/></g><circle cx="12" cy="12" r="5" fill="#f7c331"/></svg>',
+ puzzles:'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h4a2.5 2.5 0 1 1 5 0h4v4a2.5 2.5 0 1 1 0 5v4H4v-4.2a2.4 2.4 0 1 0 0-4.6z" fill="#e8743b"/></svg>',
+ all:'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 3h8v8H3zM13 13h8v8h-8z"/><path fill="currentColor" opacity=".35" d="M13 3h8v8h-8zM3 13h8v8H3z"/></svg>'
+};
+const TC={all:'All games',rapid:'Rapid',blitz:'Blitz',bullet:'Bullet',daily:'Daily'};
+let S={games:[],tc:'all',user:''};
+
+async function j(url){
+  const r=await fetch(url);
+  if(r.status===404)throw new Error('404');
+  if(r.status===429)throw new Error('Chess.com is rate-limiting requests. Wait a minute and try again.');
+  if(!r.ok)throw new Error('Chess.com returned an error ('+r.status+').');
+  return r.json();
+}
+function status(t){$('#status').textContent=t}
+
+function opening(g){
+  const seg=decodeURIComponent((g.eco||'').split('/').pop()||'');
+  if(!seg)return {name:'Unknown',fam:'Unknown'};
+  const words=[];for(const w of seg.split('-')){if(/^\d/.test(w))break;words.push(w)}
+  const name=words.join(' ')||'Unknown';
+  const k=words.findIndex(w=>/^(Defense|Opening|Game|Attack|Gambit|System)$/.test(w));
+  return {name,fam:k>=0?words.slice(0,k+1).join(' '):words.slice(0,3).join(' ')};
+}
+function norm(g,u){
+  const me=g.white.username.toLowerCase()===u?'white':'black',op=me==='white'?'black':'white';
+  const mine=g[me],opp=g[op];
+  const out=mine.result==='win'?'W':DRAWS.has(mine.result)?'D':'L';
+  const o=opening(g);
+  return {url:g.url,tc:g.time_class,rated:g.rated,end:g.end_time*1000,color:me,out,
+    cause:out==='L'?mine.result:out==='W'?opp.result:mine.result,rating:mine.rating,opp:opp.username,oppR:opp.rating,
+    acc:g.accuracies?g.accuracies[me]:null,fam:o.fam,name:o.name};
+}
+
+async function analyze(u){
+  u=u.trim().toLowerCase();if(!u)return;
+  $('#go').disabled=true;$('#out').hidden=true;$('#who').innerHTML='';
+  try{
+    status('Looking up '+u+'…');
+    let prof;
+    try{prof=await j(API+encodeURIComponent(u))}catch(err){if(err.message==='404')throw new Error('No Chess.com player named "'+u+'".');throw err}
+    AVC[u]=prof.avatar||'';fillAv();
+    const stats=await j(API+encodeURIComponent(u)+'/stats').catch(()=>({}));
+    $('#who').innerHTML=`<div class="who">${prof.avatar?`<img src="${esc(prof.avatar)}" alt="">`:''}<div><strong>${esc(prof.name||prof.username)}</strong><br><a href="${esc(prof.url)}">chess.com/member/${esc(prof.username)}</a></div></div>`;
+    const arch=(await j(API+encodeURIComponent(u)+'/games/archives')).archives||[];
+    const take=arch.slice(-(+$('#months').value)).reverse();
+    let games=[];
+    for(let i=0;i<take.length;i++){
+      status(`Downloading games… month ${i+1} of ${take.length}`);
+      const m=await j(take[i]).catch(()=>({games:[]}));
+      games=games.concat((m.games||[]).filter(g=>g.rules==='chess'));
+    }
+    S={user:u,stats,tc:'all',games:games.map(g=>norm(g,u)).sort((a,b)=>b.end-a.end)};
+    status(S.games.length?`${S.games.length} games loaded.`:'No standard chess games in that period. Try a longer range.');
+    if(S.games.length){renderRates();render();$('#out').hidden=false}
+  }catch(err){status(err.message==='Failed to fetch'?'Could not reach Chess.com. Check your connection and try again.':err.message)}
+  finally{$('#go').disabled=false}
+}
+
+function renderRates(){
+  const st=S.stats||{},rows=[];
+  for(const k of ['rapid','blitz','bullet','daily']){
+    const s=st['chess_'+k];if(!s||!s.last)continue;
+    const r=s.record||{};
+    const w=+r.win||0,l=+r.loss||0,d=+r.draw||0,t=w+l+d;
+    rows.push(`<div class="card rate"><span class="rh">${ICON[k]}${TC[k]}</span><b>${esc(s.last.rating)}</b><span class="small mute">Best ${esc(s.best?s.best.rating:'—')}${t?` · ${pct(w,t)}% wins`:''}</span>
+      ${t?`<div class="wdl"><i class="W" style="width:${pct(w,t)}%"></i><i class="D" style="width:${pct(d,t)}%"></i><i class="L" style="width:${pct(l,t)}%"></i></div>`:''}
+      <span class="rec"><span class="w">${w} W</span><span class="l">${l} L</span><span class="d">${d} D</span></span></div>`);
+  }
+  if(st.tactics&&st.tactics.highest)rows.push(`<div class="card rate"><span class="rh">${ICON.puzzles}Puzzles (best)</span><b>${esc(st.tactics.highest.rating)}</b><span class="small mute">Puzzle Rush best ${esc(st.puzzle_rush&&st.puzzle_rush.best?st.puzzle_rush.best.score:'—')}</span></div>`);
+  $('#rates').innerHTML=rows.join('');
+  const have=new Set(S.games.map(g=>g.tc));
+  $('#tabs').innerHTML=Object.keys(TC).filter(k=>k==='all'||have.has(k)).map(k=>`<button data-tc="${k}" aria-pressed="${k===S.tc}">${ICON[k]}${TC[k]}</button>`).join('');
+}
+
+const pct=(n,d)=>d?Math.round(100*n/d):0;
+const score=gs=>gs.length?Math.round(100*gs.reduce((s,g)=>s+(g.out==='W'?1:g.out==='D'?.5:0),0)/gs.length):0;
+
+function render(){
+  for(const b of document.querySelectorAll('#tabs button'))b.setAttribute('aria-pressed',b.dataset.tc===S.tc);
+  const G=S.tc==='all'?S.games:S.games.filter(g=>g.tc===S.tc);
+  const c=k=>G.filter(g=>g.out===k).length,W=c('W'),D=c('D'),L=c('L');
+  const side=col=>{const g=G.filter(x=>x.color===col);return {n:g.length,s:score(g)}};
+  const wh=side('white'),bl=side('black');
+  const accs=G.map(g=>g.acc).filter(a=>a!=null);const acc=accs.length?(accs.reduce((a,b)=>a+b,0)/accs.length).toFixed(1):null;
+  $('#sum').innerHTML=`<div class="big">${score(G)}%</div><div class="mute">score over ${G.length} games</div>
+    <div class="wdl"><i class="W" style="width:${pct(W,G.length)}%"></i><i class="D" style="width:${pct(D,G.length)}%"></i><i class="L" style="width:${pct(L,G.length)}%"></i></div>
+    <div class="small">${W} wins · ${D} draws · ${L} losses</div>
+    <table style="margin-top:14px"><tr><td>As White</td><td class="n">${wh.s}% (${wh.n})</td></tr><tr><td>As Black</td><td class="n">${bl.s}% (${bl.n})</td></tr>
+    ${acc?`<tr><td>Avg accuracy</td><td class="n">${acc}% <span class="mute small">(${accs.length} reviewed)</span></td></tr>`:''}</table>`;
+
+  const fams={};for(const g of G){const k=g.color+'|'+g.fam;(fams[k]=fams[k]||[]).push(g)}
+  const op=Object.entries(fams).filter(([,v])=>v.length>=3).map(([k,v])=>({col:k.split('|')[0],fam:k.split('|')[1],n:v.length,s:score(v)})).sort((a,b)=>b.n-a.n).slice(0,12);
+  $('#open').innerHTML=op.length?`<thead><tr><th>Opening</th><th>As</th><th class="n">Games</th><th class="n">Score</th></tr></thead><tbody>${op.map(o=>`<tr><td>${esc(o.fam)}</td><td>${o.col==='white'?'White':'Black'}</td><td class="n">${o.n}</td><td class="n" style="color:var(--${o.s>=55?'win':o.s<45?'loss':'ink'})">${o.s}%</td></tr>`).join('')}</tbody>`:'<tr><td class="mute">Not enough games per opening yet.</td></tr>';
+
+  const lc={};for(const g of G.filter(g=>g.out==='L'))lc[g.cause]=(lc[g.cause]||0)+1;
+  const lr=Object.entries(lc).sort((a,b)=>b[1]-a[1]);
+  $('#lose').innerHTML=lr.length?lr.map(([k,n])=>`<div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between"><span>${esc(CAUSE[k]||k)}</span><span class="mute">${n} · ${pct(n,L)}%</span></div><div class="bar2" style="width:${pct(n,L)}%"></div></div>`).join(''):'<p class="mute">No losses in this set. Nice.</p>';
+
+  const tips=[];
+  const to=lc.timeout||0;
+  if(L>=4&&to/L>=.25)tips.push(`<b>${pct(to,L)}% of your losses are on time.</b> Spend less time on early moves, and when you're low on the clock, play safe moves fast.`);
+  const weak=op.filter(o=>o.n>=4&&o.s<42).sort((a,b)=>a.s-b.s)[0];
+  if(weak)tips.push(`<b>The ${esc(weak.fam)} as ${weak.col==='white'?'White':'Black'}</b> is your weakest opening (${weak.s}% over ${weak.n} games). Review those games or switch to something simpler.`);
+  const strong=op.filter(o=>o.n>=4&&o.s>=58).sort((a,b)=>b.s-a.s)[0];
+  if(strong)tips.push(`<b>The ${esc(strong.fam)} as ${strong.col==='white'?'White':'Black'}</b> works well for you (${strong.s}% over ${strong.n} games). Keep steering toward it.`);
+  if(wh.n>=5&&bl.n>=5&&Math.abs(wh.s-bl.s)>=12){const w=wh.s<bl.s?'White':'Black';tips.push(`<b>You score ${Math.abs(wh.s-bl.s)} points worse as ${w}.</b> Firm up your ${w==='White'?'first-move repertoire':'replies to 1.e4 and 1.d4'}.`)}
+  const mate=lc.checkmated||0;if(L>=5&&mate/L>=.35)tips.push(`<b>${pct(mate,L)}% of your losses end in checkmate.</b> Before each move, check your opponent's checks, captures and threats. Daily puzzles help a lot.`);
+  let run=0;for(const g of G){if(g.out==='L')run++;else break}
+  if(run>=3)tips.push(`<b>You've lost your last ${run} in a row.</b> Take a break or do some puzzles before your next game. Tilt is real.`);
+  if(acc&&acc<70)tips.push(`<b>Your average accuracy is ${acc}%.</b> Run Game Review on your losses and look for the first big mistake in each one.`);
+  if(!tips.length)tips.push('No big weak spots show up in this set. Try a longer date range or a single time control for sharper notes.');
+  $('#tips').innerHTML=tips.map(t=>`<li>${t}</li>`).join('');
+
+  $('#games').innerHTML=`<thead><tr><th>Result</th><th>Opponent</th><th>Opening</th><th>Type</th><th class="n">Date</th></tr></thead><tbody>${G.slice(0,25).map(g=>`<tr><td><span class="res ${g.out}">${g.out}</span> <span class="small mute">${esc(g.out==='D'?'Draw':CAUSE[g.cause]||g.cause)}</span></td><td>${av(g.opp)}<a href="${esc(g.url)}">${esc(g.opp)}</a> <span class="mute">(${esc(g.oppR)})</span></td><td>${esc(g.name)}</td><td>${ICON[g.tc]?ICON[g.tc].replace('class="ic"','class="ic" style="width:18px;height:18px;vertical-align:-4px;margin-right:4px"'):''}${esc(TC[g.tc]||g.tc)} · ${g.color==='white'?'White':'Black'}</td><td class="n">${new Date(g.end).toLocaleDateString()}</td></tr>`).join('')}</tbody>`;
+
+  drawChart();
+  fillAv();
+}
+
+const svg=$('#chart');
+function drawChart(){
+  let tc=S.tc;
+  if(tc==='all'){const n={};for(const g of S.games)n[g.tc]=(n[g.tc]||0)+1;tc=Object.keys(n).sort((a,b)=>n[b]-n[a])[0]}
+  const pts=S.games.filter(g=>g.tc===tc&&g.rated).slice().reverse();
+  $('#chartT').textContent=`${TC[tc]||tc} rating over these games`;
+  const Wd=svg.clientWidth,H=svg.clientHeight;
+  if(pts.length<2||!Wd){svg.innerHTML=`<text x="16" y="30" fill="currentColor">Not enough rated games to draw a line.</text>`;return}
+  const rs=pts.map(p=>p.rating),lo=Math.min(...rs)-15,hi=Math.max(...rs)+15;
+  const m={l:Wd<520?36:48,r:12,t:12,b:28},iw=Wd-m.l-m.r,ih=H-m.t-m.b;
+  const x=i=>m.l+i*iw/(pts.length-1),y=v=>m.t+ih-(v-lo)/(hi-lo)*ih;
+  const ticks=[];const step=Math.max(10,Math.ceil((hi-lo)/4/10)*10);for(let v=Math.ceil(lo/step)*step;v<=hi;v+=step)ticks.push(v);
+  const line=pts.map((p,i)=>`${i?'L':'M'}${x(i).toFixed(1)},${y(p.rating).toFixed(1)}`).join('');
+  const first=new Date(pts[0].end).toLocaleDateString(),last=new Date(pts[pts.length-1].end).toLocaleDateString();
+  svg.innerHTML=`${ticks.map(v=>`<line x1="${m.l}" x2="${Wd-m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${m.l-6}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${v}</text>`).join('')}
+  <path d="${line}L${x(pts.length-1)},${m.t+ih}L${m.l},${m.t+ih}Z" fill="var(--green)" opacity=".15"/>
+  <path d="${line}" fill="none" stroke="var(--green)" stroke-width="2.5" stroke-linejoin="round"/>
+  <circle cx="${x(pts.length-1)}" cy="${y(rs[rs.length-1])}" r="5" fill="var(--gold)" stroke="var(--green)" stroke-width="2"/>
+  <text x="${m.l}" y="${H-8}" font-size="12" fill="var(--mute)">${esc(first)}</text><text x="${Wd-m.r}" y="${H-8}" text-anchor="end" font-size="12" fill="var(--mute)">${esc(last)} · now ${esc(rs[rs.length-1])}</text>`;
+}
+const ro=new ResizeObserver(()=>{if(S.games.length)drawChart()});ro.observe(svg);
+
+$('#f').addEventListener('submit',e=>{e.preventDefault();if(me&&me.chess)analyze(me.chess)});
+$('#wsu').onclick=()=>openDlg('signup');$('#wli').onclick=()=>openDlg('login');
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.tc=b.dataset.tc;render()}});
+
+initStore().catch(err=>status(err.message+' Using this-browser-only accounts.')).finally(()=>refreshMe(true));
+}
+</script>
+</body>
+</html>
