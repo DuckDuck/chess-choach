@@ -22,7 +22,7 @@ h2{font-size:22px;margin-bottom:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
 .mute{color:var(--mute)}.small{font-size:13px}
 .fig{position:relative;min-height:300px}.fig.big{min-height:clamp(300px,42vw,440px)}
-.top2{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:20px;margin-bottom:20px;align-items:start}
+.top2{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;margin-bottom:20px}
 @media(max-width:900px){.top2{grid-template-columns:minmax(0,1fr)}}
 .notesH{font-size:18px;margin:22px 0 12px;padding-top:18px;border-top:1px solid var(--line)}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
 .scroll{overflow-x:auto}
@@ -179,7 +179,6 @@ a{color:#6f9bff}
   <div class="top2">
     <section class="card"><h2 id="chartT">Rating over these games</h2><div class="fig big"><svg id="chart" role="img" aria-label="Rating chart"></svg></div>
       <h3 class="notesH">Coach notes</h3><ul class="tips" id="tips"></ul></section>
-    <section class="card"><h2>Results</h2><div id="sum"></div></section>
   </div>
   <div class="grid2">
     <section class="card"><h2>Your openings</h2><p class="mute small">Score = wins + half the draws. Openings with 3 or more games.</p><div class="scroll"><table class="stack" id="open"></table></div></section>
@@ -440,7 +439,7 @@ function render(){
   const side=col=>{const g=G.filter(x=>x.color===col);return {n:g.length,s:score(g)}};
   const wh=side('white'),bl=side('black');
   const accs=G.map(g=>g.acc).filter(a=>a!=null);const acc=accs.length?(accs.reduce((a,b)=>a+b,0)/accs.length).toFixed(1):null;
-  $('#sum').innerHTML=`<div class="big">${score(G)}%</div><div class="mute">score over ${G.length} games</div>
+  if($('#sum'))$('#sum').innerHTML=`<div class="big">${score(G)}%</div><div class="mute">score over ${G.length} games</div>
     <div class="wdl"><i class="W" style="width:${pct(W,G.length)}%"></i><i class="D" style="width:${pct(D,G.length)}%"></i><i class="L" style="width:${pct(L,G.length)}%"></i></div>
     <div class="small">${W} wins · ${D} draws · ${L} losses</div>
     <table style="margin-top:14px"><tr><td>As White</td><td class="n">${wh.s}% (${wh.n})</td></tr><tr><td>As Black</td><td class="n">${bl.s}% (${bl.n})</td></tr>
