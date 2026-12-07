@@ -106,7 +106,7 @@ body.open #scrim{opacity:1;pointer-events:auto}body.open #side{transform:none;bo
 .who img{width:clamp(88px,12vw,120px);height:clamp(88px,12vw,120px);border-radius:2px;background:var(--sq);object-fit:cover}
 </style>
 <nav class="bar"><div class="wrap">
-  <div class="views seg" id="views" role="tablist" aria-label="Pages" hidden><button data-v="home">⌂ Home</button><button data-v="stats">▤ My stats</button></div>
+  <div class="views seg" id="views" role="tablist" aria-label="Pages" hidden><button data-v="home">⌂ Home</button><button data-v="stats">▤ My stats</button><button data-v="watch">▶ Watch live</button></div>
   <div id="acctBox"></div>
 </div></nav>
 <div id="scrim"></div>
@@ -199,6 +199,26 @@ td.n,th.n{text-align:right;white-space:nowrap}
 .views{margin-right:auto}.views button{font-size:19px}
 .views button[aria-pressed=true]{background:var(--green);color:#fff}
 body[data-view=home] #out,body[data-view=home] #who,body[data-view=home] #status{display:none!important}
+body[data-view=watch] #out,body[data-view=watch] #who,body[data-view=watch] #status,body[data-view=watch] #home{display:none!important}
+body:not([data-view=watch]) #watch{display:none!important}
+body[data-view=watch] main.band{padding-block:0}
+.wctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.wq{min-height:40px;width:220px;font-size:19px}
+.wgrid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+@media(max-width:980px){.wgrid{grid-template-columns:minmax(0,1fr)}}
+.wmain{display:grid;gap:10px}
+.wplayer{position:relative;aspect-ratio:16/9;background:#000;border:1px solid var(--line)}
+.wplayer iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.wempty{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:22px}
+.wchat{height:420px;border:1px solid var(--line)}.wchat iframe{width:100%;height:100%;border:0}
+.wbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.wbar .wn{font-size:26px;margin-right:auto;display:flex;align-items:center;gap:10px}.wbar img{width:40px;height:40px;border-radius:2px}
+.wbar .btn{min-height:40px}
+.wlist .lb{max-height:calc(100vh - 220px)}
+.plat{display:inline-block;font-size:14px;padding:0 5px;border-radius:2px;color:#fff;margin-left:6px;vertical-align:2px}
+.plat.twitch{background:#7b3fe4}.plat.youtube{background:#d42020}
+.livedot{color:#f05a4a;font-size:15px}
+.wlist .lbr{grid-template-columns:34px minmax(0,1fr) auto}
+.wlist .lbr.on{border-color:var(--gold);background:#12224a}
 body[data-view=stats] #home{display:none!important}
 .hhead{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;margin-bottom:18px}
 .lvl{margin-bottom:20px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:20px;align-items:center}
@@ -252,6 +272,15 @@ a{color:#6f9bff}
   <div class="lbgrid">
     <section class="card"><div class="lbh"><h3>World top 50</h3><span class="mute small" id="lbWorldSt"></span></div><div class="lb" id="lbWorld"></div></section>
     <section class="card"><div class="lbh"><h3>Around your level</h3><span class="mute small" id="lbNearSt"></span></div><p class="mute small" style="margin:0 0 8px">Players you've faced recently, ranked by their current rating, with you in the list.</p><div class="lb" id="lbNear"></div></section>
+  </div>
+</div></section>
+<section id="watch" class="band" hidden><div class="wrap">
+  <div class="hhead"><div><h2 style="margin:0">Watch live chess</h2><p class="mute small" style="margin:2px 0 0" id="wSt">Chess.com streamers who are live right now.</p></div>
+    <div class="wctl"><div class="seg" id="wPlat" role="group" aria-label="Platform"><button data-p="all" aria-pressed="true">All</button><button data-p="twitch">Twitch</button><button data-p="youtube">YouTube</button></div><input id="wQ" class="wq" placeholder="Search streamers" aria-label="Search streamers"></div></div>
+  <div class="wgrid">
+    <div class="wmain"><div class="wplayer" id="wPlayer"><div class="wempty">Pick a stream from the list.</div></div><div class="wchat" id="wChat" hidden></div>
+      <div class="wbar" id="wBar"></div></div>
+    <div class="card wlist"><div class="lb" id="wList"></div></div>
   </div>
 </div></section>
 <section id="out" class="band" hidden><div class="wrap">
@@ -354,7 +383,7 @@ function renderAcct(){
     box.innerHTML=`<button class="btn ghost" id="li">Log in</button><button class="btn" id="su">Sign up</button>`;
   }
   $('#welcome').hidden=!!me;
-  const linked=!!(me&&me.chess);$('#views').hidden=!linked;$('#home').hidden=!linked;
+  const linked=!!(me&&me.chess);$('#views').hidden=!linked;$('#home').hidden=!linked;$('#watch').hidden=!linked;
   if(linked&&!document.body.dataset.view){let v='home';try{v=localStorage.getItem('cc_view')||'home'}catch(_){}setView(v)}
   if(!linked)delete document.body.dataset.view;
   if(!me||!me.chess){$('#out').hidden=true;$('#who').innerHTML=''}
@@ -755,13 +784,53 @@ $('#cact').addEventListener('click',e=>{const b=e.target.closest('[data-rv]');if
   };
   requestAnimationFrame(frame);
 }
+/* ===== WATCH LIVE ===== */
+const Watch={list:[],plat:'all',q:'',cur:null,chat:false,loaded:0,timer:null};
+const ytId=u=>{const m=String(u||'').match(/(?:v=|youtu\.be\/|\/live\/)([\w-]{6,})/);return m?m[1]:''};
+const twName=u=>{const m=String(u||'').match(/twitch\.tv\/([\w]+)/i);return m?m[1].toLowerCase():''};
+Watch.load=async function(force){
+  if(!force&&Date.now()-this.loaded<110000&&this.list.length)return this.draw();
+  $('#wSt').textContent='Loading live streamers…';
+  try{const r=await fetch('https://api.chess.com/pub/streamers');if(!r.ok)throw 0;const d=await r.json();
+    this.list=(d.streamers||[]).map(x=>{const pl=(x.platforms||[]).filter(p=>p.is_live);const main=pl.find(p=>p.is_main_live_platform)||pl[0];if(!main)return null;
+      const src=main.type==='twitch'?{type:'twitch',id:twName(main.channel_url||main.stream_url||x.twitch_url)}:main.type==='youtube'?{type:'youtube',id:ytId(main.stream_url)}:null;
+      if(!src||!src.id)return null;return {user:x.username,avatar:x.avatar,url:x.url,src,plats:pl.map(p=>p.type),link:main.stream_url||main.channel_url}}).filter(Boolean);
+    this.loaded=Date.now();$('#wSt').textContent=`${this.list.length} Chess.com streamers live right now · updates every 2 minutes`;
+  }catch(_){$('#wSt').textContent='Could not load streamers from Chess.com. Try again in a minute.'}
+  this.draw();
+  if(!this.cur&&this.list.length)this.play(this.list[0].user);
+};
+Watch.draw=function(){
+  const q=this.q.toLowerCase();const L=this.list.filter(s=>(this.plat==='all'||s.plats.includes(this.plat))&&(!q||s.user.toLowerCase().includes(q)));
+  $('#wList').innerHTML=L.length?L.map(s=>`<button class="lbr${this.cur&&this.cur.user===s.user?' on':''}" data-w="${esc(s.user)}">${s.avatar?`<img src="${esc(s.avatar)}" alt="" loading="lazy">`:av(s.user)}<span class="nm">${esc(s.user)}<small><span class="livedot">●</span> live${s.plats.map(p=>`<span class="plat ${esc(p)}">${p==='twitch'?'Twitch':p==='youtube'?'YouTube':esc(p)}</span>`).join('')}</small></span><span></span></button>`).join(''):'<p class="mute">No live streams match.</p>';
+};
+Watch.play=function(user){
+  const s=this.list.find(x=>x.user===user);if(!s)return;this.cur=s;const host=location.hostname||'localhost';
+  const src=s.src.type==='twitch'?`https://player.twitch.tv/?channel=${encodeURIComponent(s.src.id)}&parent=${encodeURIComponent(host)}&muted=false`:`https://www.youtube.com/embed/${encodeURIComponent(s.src.id)}?autoplay=1`;
+  $('#wPlayer').innerHTML=`<iframe src="${esc(src)}" title="${esc(s.user)} live stream" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+  const tw=s.src.type==='twitch';
+  $('#wBar').innerHTML=`<span class="wn">${s.avatar?`<img src="${esc(s.avatar)}" alt="">`:''}${esc(s.user)}<span class="plat ${s.src.type}">${tw?'Twitch':'YouTube'}</span></span>
+    ${tw?`<button class="btn ghost" id="wChatB">${this.chat?'Hide chat':'Show chat'}</button>`:''}
+    <button class="btn ghost" id="wStats">♟ Their chess stats</button>
+    <a class="btn ghost" style="display:inline-grid;place-items:center;text-decoration:none" href="${esc(s.link||(tw?'https://twitch.tv/'+s.src.id:'https://youtube.com/watch?v='+s.src.id))}" target="_blank" rel="noopener">Open on ${tw?'Twitch':'YouTube'} ↗</a>`;
+  this.showChat();this.draw();
+};
+Watch.showChat=function(){const c=$('#wChat'),s=this.cur;if(!s||s.src.type!=='twitch'||!this.chat){c.hidden=true;c.innerHTML='';return}
+  c.hidden=false;c.innerHTML=`<iframe src="https://www.twitch.tv/embed/${encodeURIComponent(s.src.id)}/chat?parent=${encodeURIComponent(location.hostname||'localhost')}&darkpopout" title="Twitch chat"></iframe>`};
+Watch.stop=function(){$('#wPlayer').innerHTML='<div class="wempty">Pick a stream from the list.</div>';$('#wChat').hidden=true;$('#wChat').innerHTML='';$('#wBar').innerHTML='';this.cur=null;clearInterval(this.timer);this.timer=null};
+Watch.start=function(){this.load();clearInterval(this.timer);this.timer=setInterval(()=>{if(!document.hidden)this.load(true)},120000)};
+$('#wList').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(b)Watch.play(b.dataset.w)});
+$('#wBar').addEventListener('click',e=>{if(e.target.id==='wChatB'){Watch.chat=!Watch.chat;e.target.textContent=Watch.chat?'Hide chat':'Show chat';Watch.showChat()}if(e.target.id==='wStats'&&Watch.cur){const u=Watch.cur.user;Watch.stop();openPlayer(u)}});
+$('#wPlat').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;Watch.plat=b.dataset.p;for(const x of $('#wPlat').children)x.setAttribute('aria-pressed',x===b);Watch.draw()});
+$('#wQ').addEventListener('input',e=>{Watch.q=e.target.value;Watch.draw()});
+
 /* ===== HOME: leaderboards ===== */
 const LBK={rapid:'live_rapid',blitz:'live_blitz',bullet:'live_bullet',daily:'daily',puzzles:'tactics'};
 const LBN={rapid:'Rapid',blitz:'Blitz',bullet:'Bullet',daily:'Daily',puzzles:'Puzzles'};
 const Home={tc:null,world:null,near:{},busy:false,tok:0};
 const flag=u=>{const c=(String(u||'').split('/').pop()||'').toUpperCase();return /^[A-Z]{2}$/.test(c)&&!/^X/.test(c)?c:''};
 const lbRow=(o)=>`<button class="lbr${o.you?' you':''}${o.rank<=3&&o.world?' top3':''}" data-u="${esc(o.username)}"><span class="rk">#${esc(o.rank)}</span>${o.avatar?`<img src="${esc(o.avatar)}" alt="" loading="lazy">`:av(o.username)}<span class="nm">${o.title?`<span class="ttl">${esc(o.title)}</span>`:''}${esc(o.username)}${o.flag?`<span class="flag">${o.flag}</span>`:''}${o.sub?`<small>${esc(o.sub)}</small>`:''}</span><span class="sc">${esc(o.score??'—')}${o.extra?`<small>${o.extra}</small>`:''}</span></button>`;
-function setView(v,keep){if(!keep&&S.viewing)backToMine();document.body.dataset.view=v;for(const b of $('#views').children)b.setAttribute('aria-pressed',b.dataset.v===v&&!keep);try{localStorage.setItem('cc_view',v)}catch(_){}if(v==='home')Home.render();if(v==='stats'&&S.games.length)drawChart()}
+function setView(v,keep){if(!keep&&S.viewing)backToMine();document.body.dataset.view=v;for(const b of $('#views').children)b.setAttribute('aria-pressed',b.dataset.v===v&&!keep);try{localStorage.setItem('cc_view',v)}catch(_){}if(v==='home')Home.render();if(v==='stats'&&S.games.length)drawChart();if(v==='watch')Watch.start();else if(Watch.cur||Watch.timer)Watch.stop()}
 $('#views').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setView(b.dataset.v)});
 /* Estimated share of Chess.com players at or below a rating. Anchored to figures players have reported
    from Chess.com's own stats pages (≈2024–25): median ≈400, 1000 ≈ 81st pct, 1200–1250 ≈ 90th, 1500 ≈ 95th,
