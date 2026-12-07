@@ -6,6 +6,9 @@
 const CHESSJS='https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js';
 const SF_WASM='https://cdn.jsdelivr.net/npm/stockfish.js@10.0.2/';
 const SF_ASM='https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js';
+/* Stockfish 10 reports larger, jumpier centipawn scores than modern Stockfish (start position ~+1.1 at depth 12).
+   Scale them so 100 = about one pawn on the modern scale the win% formula below is built for. */
+const CP_SCALE=0.6;
 const START='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const $=(s,r=document)=>r.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -109,7 +112,7 @@ const Eng={
       const si=t.indexOf('score');const kind=t[si+1];let val=+t[si+2];
       const pv=t.slice(t.indexOf('pv')+1);
       const sgn=c.turn==='b'?-1:1;
-      c.lines[mp-1]={depth,cp:kind==='cp'?val*sgn:null,mate:kind==='mate'?val*sgn:null,pv};
+      c.lines[mp-1]={depth,cp:kind==='cp'?Math.round(val*CP_SCALE)*sgn:null,mate:kind==='mate'?val*sgn:null,pv};
       if(c.onInfo&&mp===c.mpv)c.onInfo(c.lines.filter(Boolean),depth);
     }else if(l.startsWith('bestmove')){
       this.cur=null;c.res({best:l.split(' ')[1],lines:c.lines.filter(Boolean)});
@@ -213,7 +216,7 @@ async function openReview(data){
   R.pos=[c.fen()];R.moves=[];
   for(const s of sans){const m=c.move(s,{sloppy:true});if(!m)break;R.moves.push(m);R.pos.push(c.fen())}
   R.me=data.color==='black'?'b':'w';board.flip=R.me==='b';
-  const key='cc_rev_'+(data.url||'')+'_'+R.moves.length;const cached=data.url?ls.get(key,null):null;
+  const key='cc_rev2_'+(data.url||'')+'_'+R.moves.length;const cached=data.url?ls.get(key,null):null;
   R.ev=cached?cached.ev:[];R.best=cached?cached.best:[];R.cls=[];R.i=R.moves.length;
   $('#labSide',root).innerHTML=`<div class="panel"><h3>Game review</h3>
       <div>${esc(data.title||'')}</div>
@@ -234,7 +237,7 @@ async function openReview(data){
       if(R.ev[i])continue;
       const cg=new Chess(R.pos[i]);const t=terminal(cg);
       if(t){R.ev[i]=t;R.best[i]=null}
-      else{const r=await Eng.search({fen:R.pos[i],depth:12,cancelled:()=>my!==token}).catch(e=>{sideMsg(e.message);return null});
+      else{const r=await Eng.search({fen:R.pos[i],depth:14,cancelled:()=>my!==token}).catch(e=>{sideMsg(e.message);return null});
         if(my!==token||!r)return;const L=r.lines[0]||{cp:0,mate:null};R.ev[i]={cp:L.cp,mate:L.mate};R.best[i]=r.best}
       $('#rvPt',root).textContent=`Stockfish is checking move ${Math.ceil(i/2)||1} of ${Math.ceil(R.moves.length/2)}…`;
       $('#rvBar',root).style.width=(100*(i+1)/R.pos.length)+'%';
