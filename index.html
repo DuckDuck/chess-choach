@@ -761,7 +761,7 @@ const LBN={rapid:'Rapid',blitz:'Blitz',bullet:'Bullet',daily:'Daily',puzzles:'Pu
 const Home={tc:null,world:null,near:{},busy:false,tok:0};
 const flag=u=>{const c=(String(u||'').split('/').pop()||'').toUpperCase();return /^[A-Z]{2}$/.test(c)&&!/^X/.test(c)?c:''};
 const lbRow=(o)=>`<button class="lbr${o.you?' you':''}${o.rank<=3&&o.world?' top3':''}" data-u="${esc(o.username)}"><span class="rk">#${esc(o.rank)}</span>${o.avatar?`<img src="${esc(o.avatar)}" alt="" loading="lazy">`:av(o.username)}<span class="nm">${o.title?`<span class="ttl">${esc(o.title)}</span>`:''}${esc(o.username)}${o.flag?`<span class="flag">${o.flag}</span>`:''}${o.sub?`<small>${esc(o.sub)}</small>`:''}</span><span class="sc">${esc(o.score??'—')}${o.extra?`<small>${o.extra}</small>`:''}</span></button>`;
-function setView(v,keep){if(!keep&&S.viewing)backToMine();document.body.dataset.view=v;for(const b of $('#views').children)b.setAttribute('aria-pressed',b.dataset.v===v);try{localStorage.setItem('cc_view',v)}catch(_){}if(v==='home')Home.render();if(v==='stats'&&S.games.length)drawChart()}
+function setView(v,keep){if(!keep&&S.viewing)backToMine();document.body.dataset.view=v;for(const b of $('#views').children)b.setAttribute('aria-pressed',b.dataset.v===v&&!keep);try{localStorage.setItem('cc_view',v)}catch(_){}if(v==='home')Home.render();if(v==='stats'&&S.games.length)drawChart()}
 $('#views').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setView(b.dataset.v)});
 /* Estimated share of Chess.com players at or below a rating. Anchored to figures players have reported
    from Chess.com's own stats pages (≈2024–25): median ≈400, 1000 ≈ 81st pct, 1200–1250 ≈ 90th, 1500 ≈ 95th,
@@ -871,7 +871,7 @@ function drawChart(){
   $('#chartT').textContent=`${TC[tc]||tc||''} rating`;
   hideTip();
   const Wd=svg.clientWidth,H=svg.clientHeight;
-  if(pts.length<2||!Wd){CH=null;svg.innerHTML=`<text x="16" y="30" fill="var(--mute)">Not enough rated games to draw a line.</text>`;return}
+  if(pts.length<2||!Wd){CH=null;svg.innerHTML=`<text x="16" y="30" font-size="20" fill="var(--mute)">Not enough rated games in this range to draw a line.</text>`;return}
   const rs=pts.map(p=>p.rating),lo=Math.min(...rs)-15,hi=Math.max(...rs)+15;
   const m={l:Wd<520?36:48,r:14,t:14,b:28},iw=Wd-m.l-m.r,ih=H-m.t-m.b;
   const x=i=>m.l+i*iw/(pts.length-1),y=v=>m.t+ih-(v-lo)/(hi-lo)*ih;
