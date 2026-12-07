@@ -620,10 +620,10 @@ document.addEventListener('coach',e=>{if(e.detail)Coach.say('',e.detail)});
 Coach.answer=async function(q){
   const t=q.toLowerCase().replace(/[^a-z0-9#+ ]/g,' ').replace(/\s+/g,' ').trim(),has=(...w)=>w.some(x=>new RegExp('\\b'+x).test(t));
   const pre='> '+q+'\n';const I=this.ins,by=k=>I.find(x=>x.k===k);
-  const say=(h,b)=>this.say(pre,{h,b:b||''});
+  const say=(h,b)=>this.say(pre,{h,b:b||''});const word=(...w)=>w.some(x=>new RegExp('\\b'+x+'\\b').test(t));
   if(!t)return;
-  if(has('hi','hello','hey','yo','sup'))return say(`Hey ${S.user||'there'}!`,'Ask me about your games, your openings, or the position on the board.');
-  if(has('thank','thx','ty'))return say('Any time.','Go get some wins.');
+  if(word('hi','hello','hey','yo','sup','hiya')&&t.split(' ').length<=4)return say(`Hey ${S.user||'there'}!`,'Ask me about your games, your openings, or the position on the board.');
+  if(has('thank')||word('thx','ty'))return say('Any time.','Go get some wins.');
   // position questions (only inside the Stockfish screen)
   const posQ=has('best move','what should i play','what do i play','next move','hint','what now','which move','good move','what move','move here','suggest');
   const evQ=has('winning','who is better','whos better','eval','position','advantage','ahead','losing this','who s winning');
