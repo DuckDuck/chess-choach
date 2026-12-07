@@ -763,7 +763,7 @@ Home.render=async function(){
   await Promise.all([work(),work(),work(),work()]);draw();
 };
 /* ===== PLAYER PROFILE ===== */
-const ago=t=>{const s=(Date.now()/1000-t);if(s<300)return'online now';if(s<3600)return Math.round(s/60)+' min ago';if(s<86400)return Math.round(s/3600)+' h ago';if(s<86400*60)return Math.round(s/86400)+' days ago';return new Date(t*1000).toLocaleDateString()};
+const ago=t=>{const s=(Date.now()/1000-t);if(s<300)return'online now';if(s<3600)return Math.round(s/60)+' min ago';if(s<86400)return Math.round(s/3600)+' h ago';if(s<86400*60){const d=Math.round(s/86400);return d+(d===1?' day ago':' days ago')}return new Date(t*1000).toLocaleDateString()};
 async function showProfile(u){
   const dlg=$('#prof'),B=$('#pfBody');const lu=String(u).toLowerCase();
   B.innerHTML=`<div class="pf-top"><span class="av">${esc(String(u)[0]||'?').toUpperCase()}</span><div><div class="pf-name">${esc(u)}</div><div class="pf-meta">Loading profile…</div></div><button class="x" id="pfX" aria-label="Close">×</button></div>`;
