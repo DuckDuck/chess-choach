@@ -44,6 +44,16 @@ input,select{border:1px solid var(--line);background:var(--card);color:var(--ink
 #welcome h2{font-size:clamp(28px,4vw,40px)}
 #welcome p{margin:0 0 20px}
 #acctBox{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.me{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px 0 6px;border-radius:24px;cursor:pointer;font-weight:600}
+.me .av{width:32px;height:32px;border-radius:50%;margin:0}
+#scrim{position:fixed;inset:0;background:rgba(10,14,6,.5);z-index:20;opacity:0;pointer-events:none;transition:opacity .2s}
+#side{position:fixed;top:0;right:0;bottom:0;width:min(320px,88vw);background:var(--card);border-left:1px solid var(--line);z-index:21;transform:translateX(100%);transition:transform .25s ease;padding:22px;display:flex;flex-direction:column;gap:14px;box-shadow:-12px 0 40px rgba(0,0,0,.25)}
+body.open #scrim{opacity:1;pointer-events:auto}body.open #side{transform:none}
+#side .top{display:flex;justify-content:space-between;align-items:center}
+#side .prof{display:flex;align-items:center;gap:12px}
+#side .prof .av{width:56px;height:56px;border-radius:12px;margin:0;font-size:22px}
+#side .btn{width:100%}
+#side hr{border:0;border-top:1px solid var(--line);width:100%;margin:4px 0}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:20px;background:var(--sq);color:#1b1f14;font-size:14px;font-weight:600}
 #status{min-height:24px;font-weight:500;margin-bottom:12px}
 .who{display:flex;align-items:center;gap:14px;margin-bottom:20px}
@@ -58,6 +68,14 @@ input,select{border:1px solid var(--line);background:var(--card);color:var(--ink
   </form>
   <div id="acctBox"></div>
 </div></nav>
+<div id="scrim"></div>
+<aside id="side" aria-label="Account" aria-hidden="true">
+  <div class="top"><h3>Account</h3><button class="x" id="sclose" aria-label="Close">×</button></div>
+  <div class="prof" id="sprof"></div>
+  <hr>
+  <button class="btn ghost" id="chg">Change Chess.com username</button>
+  <button class="btn ghost" id="out1">Log out</button>
+</aside>
 
 <style>
 #linkCard{margin-bottom:20px;max-width:720px}
@@ -218,7 +236,10 @@ async function initStore(){
 function renderAcct(){
   const box=$('#acctBox');
   if(me){
-    box.innerHTML=`${me.chess?`<span class="chip">${av(me.chess)}${esc(me.chess)}</span><button class="link" id="chg">Change</button>`:''}<span class="small mute">${esc(me.email)}</span><button class="btn ghost" id="out1">Log out</button>`;
+    const nm=me.chess||me.email;
+    box.innerHTML=`<button class="me" id="openSide" aria-label="Open account menu">${av(nm)}<span>${esc(me.chess||'Account')}</span></button>`;
+    $('#sprof').innerHTML=`${av(nm)}<div><strong>${esc(me.chess||'No Chess.com account linked')}</strong><br><span class="small mute">${esc(me.email)}</span></div>`;
+    $('#chg').textContent=me.chess?'Change Chess.com username':'Link Chess.com username';
   }else{
     box.innerHTML=`<button class="btn ghost" id="li">Log in</button><button class="btn" id="su">Sign up</button>`;
   }
@@ -249,8 +270,15 @@ $('#acctBox').addEventListener('click',async e=>{
   const id=e.target.id;
   if(id==='li')openDlg('login');
   if(id==='su')openDlg('signup');
-  if(id==='out1'){await Store.signOut();me=null;editing=false;renderAcct();status('Logged out.')}
-  if(id==='chg'){editing=true;$('#lu').value=me.chess;renderAcct();$('#lu').focus()}
+  if(e.target.closest('#openSide'))side(true);
+});
+const side=on=>{document.body.classList.toggle('open',on);$('#side').setAttribute('aria-hidden',!on);if(on)$('#sclose').focus()};
+$('#sclose').onclick=()=>side(false);$('#scrim').onclick=()=>side(false);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')side(false)});
+$('#side').addEventListener('click',async e=>{
+  const id=e.target.id;
+  if(id==='out1'){side(false);await Store.signOut();me=null;editing=false;renderAcct();status('Logged out.')}
+  if(id==='chg'){side(false);editing=true;$('#lu').value=me.chess||'';renderAcct();$('#lu').focus()}
 });
 $('#dclose').onclick=()=>$('#dlg').close();
 $('#aswapb').onclick=()=>openDlg(mode==='signup'?'login':'signup');
