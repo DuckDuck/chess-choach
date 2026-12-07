@@ -62,6 +62,9 @@ body.open #scrim{opacity:1;pointer-events:auto}body.open #side{transform:none;bo
 .elo .lab{display:flex;justify-content:flex-end;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--mute)}
 .elo .lab .ic{width:20px;height:20px}
 .elo .num{font:800 clamp(40px,6vw,60px)/1 Sora,sans-serif}
+.elo .tick{display:flex;align-items:baseline;justify-content:flex-end;gap:8px}
+.elo .tk{font:700 15px/1 Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:600px){.elo .tick{justify-content:flex-start}}
 .elo .chg{font-weight:700;font-size:14px}.elo .up{color:var(--win)}.elo .dn{color:var(--loss)}
 @media(max-width:600px){.who{flex-wrap:wrap}.elo{margin-left:0;width:100%;text-align:left}.elo .lab{justify-content:flex-start}}
 .who strong{font:800 clamp(24px,3vw,32px)/1.1 Sora,sans-serif}
@@ -482,7 +485,8 @@ function renderElo(){
   const ch=pts.length>1?now-pts[0].rating:0;
   const range=$('#months').selectedOptions[0].textContent.toLowerCase();
   box.hidden=false;
-  box.innerHTML=`<div class="num ${ch>0?'up':ch<0?'dn':''}" title="${ch>0?'+':''}${ch} over the ${esc(range)}">${esc(now)}</div><div class="small mute">Elo</div>`;
+  const cls=ch>0?'up':ch<0?'dn':'';
+  box.innerHTML=`<div class="tick" title="${ch>0?'+':''}${ch} over the ${esc(range)}"><span class="num ${cls}">${esc(now)}</span>${ch?`<span class="tk ${cls}">${ch>0?'▲':'▼'} ${Math.abs(ch)}</span>`:''}</div><div class="small mute">Elo</div>`;
 }
 const svg=$('#chart');
 function drawChart(){
