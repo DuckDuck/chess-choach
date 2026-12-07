@@ -336,7 +336,7 @@ async function openAnalyze(fen,flip){
     if(t){setBar($('#evb',root),t,board.flip);$('#anD',root).textContent=g.in_checkmate()?'Checkmate.':'Game over: draw.';$('#anL',root).innerHTML='';return}
     const fen=g.fen();let lastDraw=0;
     const show=(lines,depth,final)=>{if(my!==token)return;const now=performance.now();if(now-lastDraw<120&&!final)return;lastDraw=now;
-      setBar($('#evb',root),lines[0],board.flip);A.bestNow=lines[0]&&lines[0].pv[0];
+      setBar($('#evb',root),lines[0],board.flip);A.bestNow=lines[0]&&lines[0].pv[0];A.lines=lines;A.fen=fen;
       if(A.bestNow)board.arrows=[[A.bestNow.slice(0,2),A.bestNow.slice(2,4),'#3d9a5a']],board.draw();
       $('#anD',root).textContent='Stockfish · depth '+depth;
       $('#anL',root).innerHTML=lines.map(L=>`<div class="line"><span class="ev">${esc(evTxt(L))}</span><span class="pv">${esc(pvSan(fen,L.pv))}</span></div>`).join('')};
@@ -437,5 +437,32 @@ async function openPicker(view){
   $('#pkF',root).onsubmit=e=>{e.preventDefault();const u=$('#pkU',root).value.trim();if(u)openPicker(u)};
 }
 
-window.Lab={setGames:(g,u)=>{Pk.mine=(g||[]).filter(x=>x.pgn);Pk.user=u||''},reviewGame,pick:()=>openPicker(null).catch(()=>{}),review:d=>openReview(d).catch(()=>{}),analyze:f=>openAnalyze(f).catch(()=>{}),play:()=>openPlay().catch(()=>{}),close};
+/* ---------- position questions from the coach ---------- */
+const sideName=t=>t==='w'?'White':'Black';
+function evalWords(e,fen){if(!e)return'';if(e.mate!=null){if(e.mate===0)return'It is checkmate.';return `${e.mate>0?'White':'Black'} has mate in ${Math.abs(e.mate)}.`}
+  const a=Math.abs(e.cp);return a<40?'The position is about equal.':`${e.cp>0?'White':'Black'} is ${a<120?'slightly':a<300?'clearly':'much'} better (${evTxt(e)}).`}
+async function posAnswer(kind){
+  if(!root||root.hidden||!mode)return null;
+  if(mode==='analyze'){
+    if(!A.game)return null;const fen=A.game.fen(),t=terminal(A.game);if(t)return{h:A.game.in_checkmate()?'It is checkmate.':'The game is over: draw.',b:''};
+    if(!A.lines||A.fen!==fen)return{h:'Stockfish is still thinking about this position.',b:'Ask me again in a second.'};
+    const L=A.lines[0];return kind==='eval'?{h:evalWords(L,fen),b:`Best move: ${uciToSan(fen,L.pv[0])}. Line: ${pvSan(fen,L.pv,6)}`}:{h:`Best move: ${uciToSan(fen,L.pv[0])}.`,b:`${evalWords(L,fen)} The idea: ${pvSan(fen,L.pv,6)}`};
+  }
+  if(mode==='review'){
+    if(!R.pos.length)return{h:'Pick a game first.',b:'Choose one from the list and I will talk you through it.'};
+    const i=R.i,fen=R.pos[i],e=R.ev[i],b=R.best[i];if(!e)return{h:'Stockfish has not reached this move yet.',b:'Give it a few seconds.'};
+    const turn=fen.split(' ')[1];
+    if(kind==='eval')return{h:evalWords(e,fen),b:b?`${sideName(turn)} to move. Best here was ${uciToSan(fen,b)}.`:''};
+    const nx=R.moves[i];return{h:b?`Best move here: ${uciToSan(fen,b)} for ${sideName(turn)}.`:'There are no moves left here.',b:nx?`In the game, ${sideName(turn)} played ${nx.san}${R.cls[i]?' ('+CLS[R.cls[i]][1].toLowerCase()+')':''}.`:''};
+  }
+  if(mode==='play'){
+    if(!P.game)return null;if(P.game.game_over())return{h:'The game is over.',b:'Start a new game, or review this one.'};
+    if(P.game.turn()!==P.me)return{h:'Wait for Stockfish to move.',b:''};
+    const fen=P.game.fen();const r=await Eng.search({fen,depth:12});if(!r)return null;const L=r.lines[0]||{};
+    return kind==='eval'?{h:evalWords(L,fen),b:''}:{h:`Hint: try ${uciToSan(fen,r.best)}.`,b:evalWords(L,fen)};
+  }
+  return null;
+}
+
+window.Lab={posAnswer,mode:()=>root&&!root.hidden?mode:'',setGames:(g,u)=>{Pk.mine=(g||[]).filter(x=>x.pgn);Pk.user=u||''},reviewGame,pick:()=>openPicker(null).catch(()=>{}),review:d=>openReview(d).catch(()=>{}),analyze:f=>openAnalyze(f).catch(()=>{}),play:()=>openPlay().catch(()=>{}),close};
 })();

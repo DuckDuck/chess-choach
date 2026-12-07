@@ -46,9 +46,11 @@ h2{font-size:28px;margin-bottom:14px;letter-spacing:-.01em}
 @keyframes blink{50%{opacity:0}}
 .cact{margin:4px 0}
 .cact .btn{min-height:34px;font-size:18px}
-.asks{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;position:relative;z-index:1}
-.asks button{background:#05070c;border:1px solid #1d2a48;color:var(--ink);padding:0 10px;min-height:34px;font-size:17px;cursor:pointer;border-radius:2px}
-.asks button:hover,.asks button:focus-visible{border-color:var(--gold);color:#fff}
+.askf{display:flex;align-items:center;gap:6px;margin-top:8px;position:relative;z-index:1;border:1px solid #1d2a48;background:#05070c;padding:0 4px 0 10px}
+.askf:focus-within{border-color:var(--gold)}
+.askf span{color:#6f9bff;font-size:20px}
+.askf input{flex:1;min-width:0;border:0;background:none;color:#fff;font-size:20px;min-height:40px;padding:0 4px;outline:none}
+.askf button{border:0;background:var(--green);color:#fff;min-height:32px;padding:0 12px;font-size:18px;cursor:pointer;border-radius:2px}
 .cact{position:relative;z-index:1}
 @media(max-width:480px){.coach{grid-template-columns:minmax(0,1fr)}.cube{margin:0 auto;width:96px}}
 .notesH{font-size:24px;margin:22px 0 12px;padding-top:18px;border-top:1px solid var(--line)}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
@@ -212,7 +214,7 @@ a{color:#6f9bff}
       <div class="clabel"><span>COACH.EXE</span><span class="mute" id="cmeta"></span></div>
       <div class="say" id="say" aria-live="polite" title="Click to skip"></div>
       <div class="cact" id="cact"></div>
-      <div class="asks" id="asks"><button data-q="tip">&gt; Next insight</button><button data-q="plan">&gt; What should I practice?</button><button data-q="why">&gt; Why do I lose?</button><button data-q="best">&gt; What am I good at?</button></div>
+      <form class="askf" id="askF" autocomplete="off"><span aria-hidden="true">&gt;</span><input id="askQ" placeholder="Ask your coach anything…" aria-label="Ask your coach a question" maxlength="200"><button>Send</button></form>
     </div>
   </section></div>
   <div class="top2">
@@ -229,7 +231,7 @@ a{color:#6f9bff}
 
 <footer class="band mute small"><div class="wrap">Data from the <a href="https://www.chess.com/news/view/published-data-api">Chess.com Published-Data API</a>. Recent games can take a few minutes to appear there.</div></footer>
 
-<script src="lab.js?v=8"></script>
+<script src="lab.js?v=9"></script>
 <script>
 {
 /* ===== ACCOUNTS =====
@@ -588,13 +590,13 @@ function buildInsights(G,x){
 }
 const Coach={ins:[],i:0,typing:null,full:'',talk:0,
   set(ins){const first=!this.ins.length||this.user!==S.user;this.ins=ins;this.user=S.user;this.ctx=arguments;
-    $('#cmeta').textContent=`${S.games.length} games`;if(first){this.i=0;this.say(`Hi ${S.user}. I studied your ${S.games.length} games.\n`,ins[0])}},
+    $('#cmeta').textContent=`${S.games.length} games`;if(first){this.i=0;this.say(`Hi ${S.user}. I studied your ${S.games.length} games. Type a question below anytime.\n`,ins[0])}},
   say(pre,ins){const txt=pre+(ins?ins.h+(ins.b?'\n'+ins.b:''):'');this.full=txt;this.act=ins&&ins.act;clearInterval(this.typing);const el=$('#say');$('#cact').innerHTML='';let k=0;this.talk=1;
     const fin=()=>{clearInterval(this.typing);this.typing=null;el.textContent=txt;this.talk=0;if(this.act)$('#cact').innerHTML=`<button class="btn" data-rv="${esc(this.act.url)}">${esc(this.act.label)} →</button>`};
     if(matchMedia('(prefers-reduced-motion: reduce)').matches)return fin();
     this.typing=setInterval(()=>{k+=2;el.textContent=txt.slice(0,k);if(k>=txt.length)fin()},22);this.fin=fin},
-  ask(q){const I=this.ins;if(!I.length)return;
-    if(q==='tip'){this.i=(this.i+1)%I.length;return this.say(`Insight ${this.i+1} of ${I.length}:\n`,I[this.i])}
+  ask(q,pre=''){const I=this.ins;if(!I.length)return;
+    if(q==='tip'){this.i=(this.i+1)%I.length;return this.say(pre+`Insight ${this.i+1} of ${I.length}:\n`,I[this.i])}
     if(q==='plan'){const w=I.find(x=>['tilt','fast','time','mate','open','color','down','sf'].includes(x.k));
       const plans={tilt:'1. Stop after 2 losses in a row.\n2. Do 10 puzzles before you play again.\n3. Play one slower game to reset.',
         fast:'1. Pick one opening for White and one for Black.\n2. Learn the first 8 moves and the plan behind them.\n3. Review every loss shorter than 20 moves.',
@@ -604,18 +606,48 @@ const Coach={ins:[],i:0,typing:null,full:'',talk:0,
         color:'1. Fix your weaker color first.\n2. Learn one setup and stick with it for 20 games.\n3. Review those games with Stockfish.',
         down:'1. When ahead in material, trade pieces.\n2. Do not rush; weaker players blunder if you wait.\n3. Check for tricks before grabbing material.',
         sf:'1. Review every loss with Stockfish.\n2. Write down the first blunder in each game.\n3. Practice puzzles from that game phase.'};
-      return this.say('Your practice plan:\n',w?{h:w.h,b:plans[w.k]}:{h:'You have no big weakness right now.',b:'1. Keep reviewing losses.\n2. Do daily puzzles.\n3. Play slightly longer games to go deeper.'})}
-    if(q==='why'){const L=S.games.filter(g=>g.out==='L');if(!L.length)return this.say('',{h:'You have no losses here.',b:'Nothing to explain. Nice!'});
+      return this.say(pre+'Your practice plan:\n',w?{h:w.h,b:plans[w.k]}:{h:'You have no big weakness right now.',b:'1. Keep reviewing losses.\n2. Do daily puzzles.\n3. Play slightly longer games to go deeper.'})}
+    if(q==='why'){const L=S.games.filter(g=>g.out==='L');if(!L.length)return this.say(pre+'',{h:'You have no losses here.',b:'Nothing to explain. Nice!'});
       const c={};for(const g of L)c[g.cause]=(c[g.cause]||0)+1;const top=Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,v])=>`${CAUSE[k]||k}: ${pct(v,L.length)}%`).join('\n');
       const w=I.find(x=>['fast','time','mate','open','color','down'].includes(x.k));
-      return this.say('How your losses end:\n',{h:top,b:w?'Biggest reason: '+w.h:'No single cause stands out.'})}
-    if(q==='best'){const g=I.filter(x=>['strong','hot','up','clock','tc'].includes(x.k));if(!g.length)return this.say('',{h:'Your strengths are still hiding.',b:'Play a few more games and I will find them.'});
-      return this.say('Your strengths:\n',{h:g.map(x=>x.h).join('\n'),b:''})}
+      return this.say(pre+'How your losses end:\n',{h:top,b:w?'Biggest reason: '+w.h:'No single cause stands out.'})}
+    if(q==='best'){const g=I.filter(x=>['strong','hot','up','clock','tc'].includes(x.k));if(!g.length)return this.say(pre+'',{h:'Your strengths are still hiding.',b:'Play a few more games and I will find them.'});
+      return this.say(pre+'Your strengths:\n',{h:g.map(x=>x.h).join('\n'),b:''})}
   }
 };
 document.addEventListener('labopen',()=>{const slot=document.getElementById('labCoach');if(slot&&!slot.contains($('#coach')))slot.appendChild($('#coach'))});
 document.addEventListener('coach',e=>{if(e.detail)Coach.say('',e.detail)});
-$('#asks').addEventListener('click',e=>{const b=e.target.closest('button');if(b)Coach.ask(b.dataset.q)});
+Coach.answer=async function(q){
+  const t=q.toLowerCase().replace(/[^a-z0-9#+ ]/g,' ').replace(/\s+/g,' ').trim(),has=(...w)=>w.some(x=>new RegExp('\\b'+x).test(t));
+  const pre='> '+q+'\n';const I=this.ins,by=k=>I.find(x=>x.k===k);
+  const say=(h,b)=>this.say(pre,{h,b:b||''});
+  if(!t)return;
+  if(has('hi','hello','hey','yo','sup'))return say(`Hey ${S.user||'there'}!`,'Ask me about your games, your openings, or the position on the board.');
+  if(has('thank','thx','ty'))return say('Any time.','Go get some wins.');
+  // position questions (only inside the Stockfish screen)
+  const posQ=has('best move','what should i play','what do i play','next move','hint','what now','which move','good move','what move','move here','suggest');
+  const evQ=has('winning','who is better','whos better','eval','position','advantage','ahead','losing this','who s winning');
+  if((posQ||evQ)&&window.Lab&&Lab.mode()){this.say(pre,{h:'Thinking…',b:''});const a=await Lab.posAnswer(posQ?'best':'eval').catch(()=>null);return a?this.say(pre,a):say('I could not read the board right now.','Try again in a moment.')}
+  if(posQ||evQ)return say('Open the analysis board or a game review first.','Then I can tell you the best move and who is winning.');
+  if(!I.length)return say('Give me a second.','Your games are still loading.');
+  if(has('improving','getting better','progress','am i better','going up','going down','trend')){const x=by('trend');return x?say(x.h,x.b):say('Not enough rated games yet.','Play about 8 rated games and I will track your trend.')}
+  if(has('practice','improve','better','train','plan','study','work on','get good','focus'))return this.ask('plan',pre);
+  if(has('why','lose','losing','loss','losses'))return this.ask('why',pre);
+  if(has('good at','strength','strong','best at','well'))return this.ask('best',pre);
+  if(has('opening','openings','e4','d4','sicilian','defense','gambit')){const w=by('open'),s2=by('strong');if(!w&&!s2)return say('No opening stands out yet.','Play at least 4 games with an opening and I can judge it.');return say(s2?s2.h:w.h,[s2&&s2.b,w&&(s2?'Watch out: '+w.h+' '+w.b:w.b)].filter(Boolean).join(' '))}
+  if(has('time','clock','timeout','flag','fast','slow')&&!has('day','morning','night','evening','afternoon')){const x=by('time');return x?say(x.h,x.b):say('Time is not your problem.','Very few of your losses are on the clock.')}
+  if(has('day','morning','night','evening','afternoon','when should')){const x=by('clock');return x?say(x.h,x.b):say('Time of day does not change your results much.','Play whenever you feel fresh.')}
+  if(has('blunder','mistake','accura','stockfish','review')){const x=by('sf')||by('sf0')||by('acc');return x?say(x.h,x.b):say('Review a few games with Stockfish.','Then I can count your blunders and see when they happen.')}
+  if(has('rating','elo','trend','climb','going up','going down','progress')){const x=by('trend');return x?say(x.h,x.b):say('Not enough rated games yet.','Play about 8 rated games and I will track your trend.')}
+  if(has('white','black','color','colour')){const x=by('color');return x?say(x.h,x.b):say('You do about the same with both colors.','No need to change anything there.')}
+  if(has('stronger','weaker','higher','lower','opponent','rated')){const a=by('up'),b2=by('down');return a||b2?say((a||b2).h,[(a||b2).b,a&&b2?b2.h+' '+b2.b:''].filter(Boolean).join(' ')):say('Not enough games against stronger or weaker players yet.','')}
+  if(has('checkmate','mate','king')){const x=by('mate');return x?say(x.h,x.b):say('You are not getting checkmated often.','Nice king safety.')}
+  if(has('tilt','streak','angry','break')){const x=by('tilt')||by('hot');return x?say(x.h,x.b):say('No streak right now.','Your results are steady.')}
+  if(has('rapid','blitz','bullet','daily','format','time control')){const x=by('tc');return x?say(x.h,x.b):say('Your formats are about even.','Play the one you enjoy most.')}
+  if(has('tip','insight','advice','help','anything','else','more','next'))return this.ask('tip',pre);
+  return say("I'm a built-in coach, so I only know a few topics.",'Try: "how do I improve?", "why do I lose?", "best opening?", "am I getting better?", "best move here?" or "who is winning?"');
+};
+$('#askF').addEventListener('submit',e=>{e.preventDefault();const i=$('#askQ');const q=i.value.trim();if(!q)return;i.value='';Coach.answer(q)});
 $('#say').addEventListener('click',()=>{if(Coach.typing)Coach.fin()});
 $('#cact').addEventListener('click',e=>{const b=e.target.closest('[data-rv]');if(b){const g=S.games.find(x=>x.url===b.dataset.rv);if(g)reviewGame(g)}});
 /* tesseract: 16 vertices of a 4D hypercube, rotated in XW / YW / ZW planes, projected 4D→3D→2D */
