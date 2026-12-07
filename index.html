@@ -58,10 +58,10 @@ body.open #scrim{opacity:1;pointer-events:auto}body.open #side{transform:none;bo
 .chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:20px;background:var(--sq);color:var(--ink);font-size:14px;font-weight:600}
 #status{min-height:24px;font-weight:500;margin-bottom:12px}
 .who{display:flex;align-items:center;gap:18px;margin-bottom:24px}
-.elo{margin-left:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 20px;min-width:200px;text-align:right}
+.elo{margin-left:auto;text-align:right}
 .elo .lab{display:flex;justify-content:flex-end;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--mute)}
 .elo .lab .ic{width:20px;height:20px}
-.elo .num{font:800 clamp(36px,5vw,52px)/1 Sora,sans-serif;margin:6px 0 4px}
+.elo .num{font:800 clamp(40px,6vw,60px)/1 Sora,sans-serif}
 .elo .chg{font-weight:700;font-size:14px}.elo .up{color:var(--win)}.elo .dn{color:var(--loss)}
 @media(max-width:600px){.who{flex-wrap:wrap}.elo{margin-left:0;width:100%;text-align:left}.elo .lab{justify-content:flex-start}}
 .who strong{font:800 clamp(24px,3vw,32px)/1.1 Sora,sans-serif}
@@ -482,9 +482,7 @@ function renderElo(){
   const ch=pts.length>1?now-pts[0].rating:0;
   const range=$('#months').selectedOptions[0].textContent.toLowerCase();
   box.hidden=false;
-  box.innerHTML=`<div class="lab">${ICON[tc]||''}${esc(TC[tc]||tc)} Elo</div><div class="num">${esc(now)}</div>
-    <div class="chg ${ch>0?'up':ch<0?'dn':''}">${ch>0?'▲ +'+ch:ch<0?'▼ '+ch:'No change'} <span class="mute" style="font-weight:500">${esc(range)}</span></div>
-    ${st&&st.best?`<div class="small mute">Best ${esc(st.best.rating)}</div>`:''}`;
+  box.innerHTML=`<div class="num">${esc(now)}</div><div class="small mute">Elo${st&&st.best?` · best ${esc(st.best.rating)}`:''}</div>`;
 }
 const svg=$('#chart');
 function drawChart(){
