@@ -210,7 +210,9 @@ body[data-view=stats] #home{display:none!important}
 .lbr .nm small{display:block;color:var(--mute);font-size:16px;overflow:hidden;text-overflow:ellipsis}
 .lbr .sc{text-align:right;white-space:nowrap;font-size:24px}.lbr .sc small{display:block;font-size:15px;color:var(--mute)}
 .ttl{display:inline-block;background:#b3361f;color:#fff;font-size:15px;padding:0 4px;margin-right:6px;border-radius:2px;vertical-align:2px}
-.flag{font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;font-size:16px;margin-left:6px}
+.flag{display:inline-block;font-size:15px;margin-left:6px;padding:0 4px;border:1px solid var(--line);color:var(--mute);border-radius:2px;vertical-align:2px}
+body[data-view=home] main.band{padding-block:0}
+body[data-view=home] main.band #status:empty{display:none}
 .up{color:var(--win)}.dn{color:var(--loss)}
 .rvb.btn{min-height:32px;padding:0 10px;font-size:18px}
 #acctBox .btn{min-height:40px;font-size:19px}
@@ -708,7 +710,7 @@ $('#cact').addEventListener('click',e=>{const b=e.target.closest('[data-rv]');if
 const LBK={rapid:'live_rapid',blitz:'live_blitz',bullet:'live_bullet',daily:'daily',puzzles:'tactics'};
 const LBN={rapid:'Rapid',blitz:'Blitz',bullet:'Bullet',daily:'Daily',puzzles:'Puzzles'};
 const Home={tc:null,world:null,near:{},busy:false,tok:0};
-const flag=u=>{const c=(String(u||'').split('/').pop()||'').toUpperCase();return /^[A-Z]{2}$/.test(c)&&c!=='XX'&&c!=='XE'?String.fromCodePoint(...[...c].map(x=>127397+x.charCodeAt(0))):''};
+const flag=u=>{const c=(String(u||'').split('/').pop()||'').toUpperCase();return /^[A-Z]{2}$/.test(c)&&!/^X/.test(c)?c:''};
 const lbRow=(o)=>`<button class="lbr${o.you?' you':''}${o.rank<=3&&o.world?' top3':''}" data-u="${esc(o.username)}"><span class="rk">#${esc(o.rank)}</span>${o.avatar?`<img src="${esc(o.avatar)}" alt="" loading="lazy">`:av(o.username)}<span class="nm">${o.title?`<span class="ttl">${esc(o.title)}</span>`:''}${esc(o.username)}${o.flag?`<span class="flag">${o.flag}</span>`:''}${o.sub?`<small>${esc(o.sub)}</small>`:''}</span><span class="sc">${esc(o.score??'—')}${o.extra?`<small>${o.extra}</small>`:''}</span></button>`;
 function setView(v){document.body.dataset.view=v;for(const b of $('#views').children)b.setAttribute('aria-pressed',b.dataset.v===v);try{localStorage.setItem('cc_view',v)}catch(_){}if(v==='home')Home.render();if(v==='stats'&&S.games.length)drawChart()}
 $('#views').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setView(b.dataset.v)});
