@@ -66,6 +66,7 @@ const css=`
 .lab-hint{font-size:16px;color:var(--mute)}
 .lv{display:flex;flex-wrap:wrap;gap:6px}
 .lv button{min-width:44px}
+.lv button[aria-pressed=true],#plCol button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
 `;
 const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
 
