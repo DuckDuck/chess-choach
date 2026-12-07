@@ -198,6 +198,12 @@ td.n,th.n{text-align:right;white-space:nowrap}
 body[data-view=home] #out,body[data-view=home] #who,body[data-view=home] #status{display:none!important}
 body[data-view=stats] #home{display:none!important}
 .hhead{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;margin-bottom:18px}
+.lvl{margin-bottom:20px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:20px;align-items:center}
+@media(max-width:760px){.lvl{grid-template-columns:minmax(0,1fr)}}
+.lvl .pct{font:400 clamp(56px,9vw,96px)/.9 VT323,monospace;color:#cfdcff}
+.lvl .pcts{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:18px}
+.lvl .pcts span{color:var(--mute)}.lvl .pcts b{color:var(--ink);font-weight:400}
+.dist{position:relative;height:190px}.dist svg{position:absolute;inset:0;width:100%;height:100%}
 .lbgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:20px;align-items:start}
 .lbh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:8px}.lbh h3{margin:0;font-size:26px}
 .lb{display:grid;gap:3px;max-height:70vh;overflow:auto}
@@ -239,6 +245,7 @@ a{color:#6f9bff}
 </style>
 <section id="home" class="band" hidden><div class="wrap">
   <div class="hhead"><div><h2 style="margin:0">Leaderboards</h2><p class="mute small" style="margin:2px 0 0">Click any player to see their profile.</p></div><div class="seg" id="lbTc" role="group" aria-label="Category"></div></div>
+  <section class="card lvl" id="lvl" hidden></section>
   <div class="lbgrid">
     <section class="card"><div class="lbh"><h3>World top 50</h3><span class="mute small" id="lbWorldSt"></span></div><div class="lb" id="lbWorld"></div></section>
     <section class="card"><div class="lbh"><h3>Around your level</h3><span class="mute small" id="lbNearSt"></span></div><p class="mute small" style="margin:0 0 8px">Players you've faced recently, ranked by their current rating, with you in the list.</p><div class="lb" id="lbNear"></div></section>
@@ -730,11 +737,38 @@ const flag=u=>{const c=(String(u||'').split('/').pop()||'').toUpperCase();return
 const lbRow=(o)=>`<button class="lbr${o.you?' you':''}${o.rank<=3&&o.world?' top3':''}" data-u="${esc(o.username)}"><span class="rk">#${esc(o.rank)}</span>${o.avatar?`<img src="${esc(o.avatar)}" alt="" loading="lazy">`:av(o.username)}<span class="nm">${o.title?`<span class="ttl">${esc(o.title)}</span>`:''}${esc(o.username)}${o.flag?`<span class="flag">${o.flag}</span>`:''}${o.sub?`<small>${esc(o.sub)}</small>`:''}</span><span class="sc">${esc(o.score??'—')}${o.extra?`<small>${o.extra}</small>`:''}</span></button>`;
 function setView(v){document.body.dataset.view=v;for(const b of $('#views').children)b.setAttribute('aria-pressed',b.dataset.v===v);try{localStorage.setItem('cc_view',v)}catch(_){}if(v==='home')Home.render();if(v==='stats'&&S.games.length)drawChart()}
 $('#views').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setView(b.dataset.v)});
+/* Estimated share of Chess.com players at or below a rating. Anchored to figures players have reported
+   from Chess.com's own stats pages (≈2024–25): median ≈400, 1000 ≈ 81st pct, 1200–1250 ≈ 90th, 1500 ≈ 95th,
+   1800 ≈ 99th, 2000 ≈ 99.8th. In-between values are interpolated, so treat results as an estimate. */
+const PCT=[[0,0],[100,8],[200,21],[300,36],[400,50],[500,58],[600,64.5],[700,70],[800,74.5],[900,78],[1000,81],[1100,85.5],[1200,89],[1300,91.8],[1400,93.8],[1500,95.3],[1600,96.6],[1700,97.8],[1800,98.8],[1900,99.3],[2000,99.65],[2200,99.88],[2400,99.96],[2600,99.99],[3000,99.999],[3500,100]];
+const pctOf=r=>{if(r<=0)return 0;for(let i=1;i<PCT.length;i++){const [r1,p1]=PCT[i],[r0,p0]=PCT[i-1];if(r<=r1)return p0+(p1-p0)*(r-r0)/(r1-r0)}return 100};
+const fmtPct=p=>p>=99.9?p.toFixed(2):p>=99?p.toFixed(1):Math.round(p);
+function renderLevel(tc){
+  const el=$('#lvl');const st=S.stats||{};const key='chess_'+tc;const r=tc==='puzzles'?null:st[key]&&st[key].last&&st[key].last.rating;
+  if(!r){el.hidden=true;return}el.hidden=false;
+  const p=pctOf(r),top=100-p;
+  const others=['rapid','blitz','bullet','daily'].filter(k=>k!==tc&&st['chess_'+k]&&st['chess_'+k].last).map(k=>{const x=st['chess_'+k].last.rating;return `<span>${ICON[k]}${TC[k]} <b>${esc(x)}</b> · ahead of ${fmtPct(pctOf(x))}%</span>`}).join('');
+  const next=[400,600,800,1000,1200,1500,1800,2000,2200,2500].find(x=>x>r);
+  el.innerHTML=`<div><div class="mute small">Your ${TC[tc]} level vs all of Chess.com (estimate)</div>
+      <div class="pct">${fmtPct(p)}%</div>
+      <div>of players are rated at or below your <b>${esc(r)}</b>. That's the top ${top>=10?Math.round(top):top.toFixed(top>=1?1:2)}%.</div>
+      ${next?`<div class="mute small" style="margin-top:6px">Reach ${next} to pass ${fmtPct(pctOf(next))}% of players.</div>`:''}
+      ${others?`<div class="pcts">${others}</div>`:''}</div>
+    <div><div class="dist"><svg id="distSvg" role="img" aria-label="Rating distribution with your position"></svg></div><div class="mute small" style="margin-top:4px">Estimated from Chess.com rating percentiles players have reported (median ≈ 400). Chess.com does not share exact rankings with other sites.</div></div>`;
+  const svg=$('#distSvg');const draw=()=>{const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;const m={l:6,r:6,t:20,b:24},iw=W-m.l-m.r,ih=H-m.t-m.b;
+    const bins=[];for(let x=0;x<2600;x+=100)bins.push({x,v:pctOf(x+100)-pctOf(x)});const mx=Math.max(...bins.map(b=>b.v));const bw=iw/bins.length;
+    const X=v=>m.l+Math.min(v,2600)/2600*iw;
+    svg.innerHTML=bins.map((b,i)=>{const h=Math.max(1,b.v/mx*ih),me=r>=b.x&&r<b.x+100;return `<rect x="${(m.l+i*bw+1).toFixed(1)}" y="${(m.t+ih-h).toFixed(1)}" width="${Math.max(1,bw-2).toFixed(1)}" height="${h.toFixed(1)}" fill="${me?'var(--gold)':b.x+100<=r?'#2a4a96':'#1a2742'}"/>`}).join('')
+      +`<line x1="${X(r)}" x2="${X(r)}" y1="${m.t-6}" y2="${m.t+ih}" stroke="#cfdcff" stroke-dasharray="3 3"/><text x="${Math.min(W-40,Math.max(30,X(r)))}" y="${m.t-8}" text-anchor="middle" font-size="16" fill="#cfdcff">you ${esc(r)}</text>`
+      +[0,500,1000,1500,2000,2500].map(v=>`<text x="${X(v)}" y="${H-6}" text-anchor="${v?'middle':'start'}" font-size="15" fill="var(--mute)">${v}</text>`).join('');};
+  draw();if(!Home.ro){Home.ro=new ResizeObserver(()=>{const s2=$('#distSvg');if(s2&&Home.redraw)Home.redraw()});Home.ro.observe($('#lvl'))}Home.redraw=draw;
+}
 Home.render=async function(){
   if(document.body.dataset.view!=='home'||!me||!me.chess)return;
   if(!this.tcUser){const n={};for(const g of S.games)n[g.tc]=(n[g.tc]||0)+1;this.tc=Object.keys(n).filter(k=>LBK[k]).sort((a,b)=>n[b]-n[a])[0]||'rapid'}
   $('#lbTc').innerHTML=Object.keys(LBK).map(k=>`<button data-tc="${k}" aria-pressed="${k===this.tc}">${ICON[k]||''}${LBN[k]}</button>`).join('');
   const tc=this.tc,my=++this.tok;
+  renderLevel(tc);
   // world
   const W=$('#lbWorld');
   if(!this.world){W.innerHTML='<p class="mute">Loading the world leaderboard…</p>';
