@@ -214,6 +214,21 @@ body[data-view=stats] #home{display:none!important}
 body[data-view=home] main.band{padding-block:0}
 body[data-view=home] main.band #status:empty{display:none}
 .up{color:var(--win)}.dn{color:var(--loss)}
+#prof{width:min(760px,94vw);max-height:90vh;overflow:auto;padding:0;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:2px}
+#prof::backdrop{background:rgba(0,2,8,.75)}
+.pf{padding:22px}
+.pf-top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:18px;align-items:center}
+.pf-top img,.pf-top .av{width:104px;height:104px;border-radius:2px;object-fit:cover;margin:0;font-size:44px}
+.pf-name{font-size:34px;line-height:1.05;overflow-wrap:anywhere}
+.pf-meta{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--mute);font-size:18px;margin-top:6px}
+.pf-on{color:var(--win)}
+.pf-r{display:flex;flex-wrap:wrap;gap:0;border:1px solid var(--line);margin:18px 0}
+.pf-r>div{flex:1 1 140px;padding:12px 14px}
+.pf-r b{display:block;font:400 40px/1 VT323,monospace;margin:4px 0}
+.pf-act{display:flex;flex-wrap:wrap;gap:8px}
+.pf-act .btn{min-height:42px}
+.pf h3{font-size:24px;margin:18px 0 8px}
+@media(max-width:560px){.pf-top{grid-template-columns:auto minmax(0,1fr)}.pf-top .x{grid-column:2;grid-row:1;justify-self:end}}
 .rvb.btn{min-height:32px;padding:0 10px;font-size:18px}
 #acctBox .btn{min-height:40px;font-size:19px}
 .res{display:inline-block;width:26px;text-align:center;border-radius:2px;font-weight:700;color:#fff}
@@ -223,7 +238,7 @@ a{color:#6f9bff}
 @media(max-width:600px){table{font-size:17px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
 </style>
 <section id="home" class="band" hidden><div class="wrap">
-  <div class="hhead"><div><h2 style="margin:0">Leaderboards</h2><p class="mute small" style="margin:2px 0 0">Click any player to see their games and review them with Stockfish.</p></div><div class="seg" id="lbTc" role="group" aria-label="Category"></div></div>
+  <div class="hhead"><div><h2 style="margin:0">Leaderboards</h2><p class="mute small" style="margin:2px 0 0">Click any player to see their profile.</p></div><div class="seg" id="lbTc" role="group" aria-label="Category"></div></div>
   <div class="lbgrid">
     <section class="card"><div class="lbh"><h3>World top 50</h3><span class="mute small" id="lbWorldSt"></span></div><div class="lb" id="lbWorld"></div></section>
     <section class="card"><div class="lbh"><h3>Around your level</h3><span class="mute small" id="lbNearSt"></span></div><p class="mute small" style="margin:0 0 8px">Players you've faced recently, ranked by their current rating, with you in the list.</p><div class="lb" id="lbNear"></div></section>
@@ -258,6 +273,7 @@ a{color:#6f9bff}
   <section class="card"><h2>Recent games</h2><div class="scroll"><table class="stack" id="games"></table></div></section>
 </div></section>
 
+<dialog id="prof" aria-label="Player profile"><div class="pf" id="pfBody"></div></dialog>
 <footer class="band mute small"><div class="wrap">Data from the <a href="https://www.chess.com/news/view/published-data-api">Chess.com Published-Data API</a>. Recent games can take a few minutes to appear there.</div></footer>
 
 <script src="lab.js?v=12"></script>
@@ -746,8 +762,39 @@ Home.render=async function(){
   const work=async()=>{while(todo.length&&my===this.tok){const u=todo.shift();try{const [st,pr]=await Promise.all([j(API+encodeURIComponent(u.toLowerCase())+'/stats'),j(API+encodeURIComponent(u.toLowerCase())).catch(()=>({}))]);st._avatar=pr.avatar||'';this.near[u.toLowerCase()]=st}catch(_){this.near[u.toLowerCase()]={}}draw()}};
   await Promise.all([work(),work(),work(),work()]);draw();
 };
+/* ===== PLAYER PROFILE ===== */
+const ago=t=>{const s=(Date.now()/1000-t);if(s<300)return'online now';if(s<3600)return Math.round(s/60)+' min ago';if(s<86400)return Math.round(s/3600)+' h ago';if(s<86400*60)return Math.round(s/86400)+' days ago';return new Date(t*1000).toLocaleDateString()};
+async function showProfile(u){
+  const dlg=$('#prof'),B=$('#pfBody');const lu=String(u).toLowerCase();
+  B.innerHTML=`<div class="pf-top"><span class="av">${esc(String(u)[0]||'?').toUpperCase()}</span><div><div class="pf-name">${esc(u)}</div><div class="pf-meta">Loading profile…</div></div><button class="x" id="pfX" aria-label="Close">×</button></div>`;
+  $('#pfX').onclick=()=>dlg.close();if(!dlg.open)dlg.showModal();
+  let pr,st;try{[pr,st]=await Promise.all([j(API+encodeURIComponent(lu)),j(API+encodeURIComponent(lu)+'/stats').catch(()=>({}))])}
+  catch(e){B.querySelector('.pf-meta').textContent=e.message==='404'?'Player not found.':e.message;return}
+  const cc=flag(pr.country);
+  const meta=[pr.name&&esc(pr.name),cc&&`<span class="flag" style="margin:0">${esc(cc)}</span>${pr.location?' '+esc(pr.location):''}`,!cc&&pr.location&&esc(pr.location),
+    pr.last_online&&`<span class="${Date.now()/1000-pr.last_online<300?'pf-on':''}">${Date.now()/1000-pr.last_online<300?'● online now':'last online '+esc(ago(pr.last_online))}</span>`,
+    pr.joined&&'joined '+esc(new Date(pr.joined*1000).toLocaleDateString(undefined,{month:'short',year:'numeric'})),
+    pr.followers!=null&&esc(Number(pr.followers).toLocaleString())+' followers',pr.league&&esc(pr.league)+' league',
+    pr.status==='premium'?'Premium':pr.status&&pr.status.startsWith('closed')?'Account closed':'',st.fide?'FIDE '+esc(st.fide):''].filter(Boolean);
+  const rc=['rapid','blitz','bullet','daily'].map(k=>{const x=st['chess_'+k];if(!x||!x.last)return'';const r=x.record||{},t=(r.win||0)+(r.loss||0)+(r.draw||0);
+    return `<div><span class="rh">${ICON[k]}${TC[k]}</span><b>${esc(x.last.rating)}</b><span class="small mute">Best ${esc(x.best?x.best.rating:'—')}${t?` · ${pct(r.win||0,t)}% wins`:''}</span>
+      ${t?`<div class="wdl"><i class="W" style="width:${pct(r.win||0,t)}%"></i><i class="D" style="width:${pct(r.draw||0,t)}%"></i><i class="L" style="width:${pct(r.loss||0,t)}%"></i></div>`:''}
+      <span class="rec"><span class="w">${esc(r.win||0)} W</span><span class="l">${esc(r.loss||0)} L</span><span class="d">${esc(r.draw||0)} D</span></span></div>`}).join('')
+    +(st.tactics&&st.tactics.highest?`<div><span class="rh">${ICON.puzzles}Puzzles</span><b>${esc(st.tactics.highest.rating)}</b><span class="small mute">best · Puzzle Rush ${esc(st.puzzle_rush&&st.puzzle_rush.best?st.puzzle_rush.best.score:'—')}</span></div>`:'');
+  const vs=S.games.filter(g=>g.opp.toLowerCase()===lu);const isMe=lu===S.user;
+  const w=vs.filter(g=>g.out==='W').length,l=vs.filter(g=>g.out==='L').length,d=vs.length-w-l;
+  B.innerHTML=`<div class="pf-top">${pr.avatar?`<img src="${esc(pr.avatar)}" alt="">`:`<span class="av">${esc((pr.username||u)[0].toUpperCase())}</span>`}
+      <div><div class="pf-name">${pr.title?`<span class="ttl">${esc(pr.title)}</span>`:''}${esc(pr.username||u)}${isMe?' <span class="mute" style="font-size:20px">(you)</span>':''}</div><div class="pf-meta">${meta.map(x=>`<span>${x}</span>`).join('')}</div></div>
+      <button class="x" id="pfX" aria-label="Close">×</button></div>
+    ${rc?`<div class="pf-r">${rc}</div>`:'<p class="mute">No ratings yet.</p>'}
+    <div class="pf-act"><button class="btn" id="pfG">☰ Their games · review with Stockfish</button>${pr.url?`<a class="btn ghost" style="display:inline-grid;place-items:center;text-decoration:none" href="${esc(pr.url)}" target="_blank" rel="noopener">Chess.com profile ↗</a>`:''}${pr.twitch_url?`<a class="btn ghost" style="display:inline-grid;place-items:center;text-decoration:none" href="${esc(pr.twitch_url)}" target="_blank" rel="noopener">Twitch ↗</a>`:''}</div>
+    ${!isMe&&vs.length?`<h3>You vs ${esc(pr.username||u)}: ${w}W ${l}L ${d}D</h3><div class="glist">${vs.slice(0,10).map(g=>`<div class="grow" style="cursor:default"><span class="res ${g.out}">${g.out}</span><span class="o">${esc(TC[g.tc]||g.tc)} · ${g.color==='white'?'White':'Black'} · ${esc(why(g))}</span><button class="btn ghost rvb" data-u="${esc(g.url)}">Review</button><span class="m">${esc(new Date(g.end).toLocaleDateString())} · ${esc(g.name)}</span></div>`).join('')}</div>`:''}`;
+  $('#pfX').onclick=()=>dlg.close();
+  $('#pfG').onclick=()=>{dlg.close();window.Lab&&Lab.pickUser(pr.username||u)};
+}
+$('#prof').addEventListener('click',e=>{if(e.target.id==='prof')e.target.close();if(e.target.closest('.rvb'))$('#prof').close()});
 $('#lbTc').addEventListener('click',e=>{const b=e.target.closest('button');if(b){Home.tc=b.dataset.tc;Home.tcUser=true;Home.render()}});
-document.getElementById('home').addEventListener('click',e=>{const b=e.target.closest('.lbr');if(b&&window.Lab)Lab.pickUser(b.dataset.u)});
+document.getElementById('home').addEventListener('click',e=>{const b=e.target.closest('.lbr');if(b)showProfile(b.dataset.u)});
 function reviewGame(g){if(g&&window.Lab)Lab.reviewGame(g)}
 const svg=$('#chart'),tip=$('#ctip');
 let CH=null,cN=0,animKey='',hovI=-1;
