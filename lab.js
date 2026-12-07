@@ -62,6 +62,7 @@ const css=`
 .line{display:flex;gap:10px;align-items:baseline}
 .line .ev{min-width:4.2em;font-size:22px;color:#cfdcff}
 .line .pv{color:var(--mute);overflow-wrap:anywhere}
+.explain{margin-top:8px;font-size:20px;line-height:1.3}
 .fen{width:100%;min-height:40px;padding:0 10px;font-size:16px}
 .banner{font-size:26px}
 .lab-hint{font-size:16px;color:var(--mute)}
@@ -224,6 +225,60 @@ async function open(){shell();root.hidden=false;document.body.style.overflow='hi
   try{await loadChess()}catch(e){sideMsg(e.message);throw e}}
 function close(){if(!root)return;token++;Eng.stop();root.hidden=true;document.body.style.overflow='';mode=''}
 
+/* ---------- MOVE EXPLANATIONS (rules + Stockfish's best moves) ---------- */
+const PV={p:1,n:3,b:3,r:5,q:9,k:0};const PN={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'};
+const CENTER=new Set(['d4','e4','d5','e5','c4','c5','f4','f5']);
+function mk(fen,uci){try{const c=new Chess(fen);const m=c.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]||'q'});return m?{c,m}:null}catch(_){return null}}
+function hits(fen,sq){const p=fen.split(' ');p[1]=p[1]==='w'?'b':'w';p[3]='-';try{const c=new Chess();if(!c.load(p.join(' ')))return[];return c.moves({square:sq,verbose:true}).filter(x=>x.captured&&PV[x.captured]>=3).map(x=>({t:x.captured,sq:x.to}))}catch(_){return[]}}
+function purpose(fen,m){
+  const n=+fen.split(' ')[5],out=[];
+  if(m.san.includes('#'))return['delivers checkmate'];
+  if(m.flags.includes('k')||m.flags.includes('q'))out.push('castles, tucking the king away and connecting the rooks');
+  else if(m.flags.includes('p'))out.push(`promotes to a ${PN[m.promotion]||'queen'}`);
+  else if(m.captured)out.push(`takes the ${PN[m.captured]}`);
+  else if((m.piece==='n'||m.piece==='b')&&(m.from[1]==='1'||m.from[1]==='8')&&n<=15)out.push(`develops the ${PN[m.piece]}`+(['c3','f3','c6','f6','d2','e2','d7','e7','c4','f4','c5','f5','b5','g5','b4','g4'].includes(m.to)?' to a natural square':''));
+  else if(m.piece==='p'&&CENTER.has(m.to)&&n<=12)out.push('fights for the center');
+  else if(m.piece==='q'&&n<=6)out.push('brings the queen out early, where it can get chased around');
+  else if(m.piece==='k'&&n<=25)out.push('moves the king and gives up castling');
+  else if(m.piece==='r'&&n>10)out.push('activates the rook');
+  else if(m.piece==='p'&&n>25)out.push('pushes a pawn forward');
+  if(m.san.includes('+'))out.push('gives check');
+  const fen2=mk(fen,m.from+m.to+(m.promotion||''));
+  if(fen2&&!m.san.includes('#')){const h=hits(fen2.c.fen(),m.to);if(h.length>=2)out.push(`and attacks the ${h.map(x=>PN[x.t]).slice(0,2).join(' and ')} at once (a fork)`);else if(h.length===1&&PV[h[0].t]>PV[m.piece])out.push(`and attacks the ${PN[h[0].t]}`)}
+  return out.length?out:['makes a quiet move'];
+}
+const join=a=>a.length<2?a[0]||'':a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+function explain(k){
+  const m=R.moves[k];if(!m)return'';const before=R.pos[k],after=R.pos[k+1],cl=R.cls[k],best=R.best[k],reply=R.best[k+1],a=R.ev[k],b=R.ev[k+1];
+  const you=m.color===R.me,yr=you?'your':'their',Yo=you?'You':'They';
+  let t=`${m.san} ${join(purpose(before,m))}.`;
+  if(!cl)return t;
+  const played=m.from+m.to;const bm=best&&best.slice(0,4)!==played?mk(before,best):null;const bSan=bm&&bm.m.san;
+  if(cl==='best')return `Best move! ${t}`;
+  if(cl==='good')return `Good move. ${t}`+(bSan?` ${bSan} was a little more accurate.`:'');
+  // what went wrong
+  let why='';const rp=reply?mk(after,reply):null;
+  if(b&&b.mate!=null&&((m.color==='w'&&b.mate<0)||(m.color==='b'&&b.mate>0)))why=`This allows checkmate in ${Math.abs(b.mate)}${rp?`, starting with ${rp.m.san}`:''}.`;
+  else if(rp){const r=rp.m;
+    if(r.captured&&PV[r.captured]>=1){const recap=rp.c.moves({verbose:true}).some(x=>x.to===r.to&&x.captured);
+      const piece=PN[r.captured];
+      if(!recap)why=`It leaves ${yr} ${piece} on ${r.to} hanging: ${r.san} just takes it.`;
+      else if(PV[r.captured]>PV[r.piece])why=`${r.san} wins ${yr} ${piece} for a ${PN[r.piece]}.`;
+      else why=`It allows ${r.san}, and ${yr} position gets worse.`}
+    else{const h=hits(rp.c.fen(),r.to);const chk=r.san.includes('+');
+      if(chk&&h.length)why=`It allows ${r.san}, a check that also hits ${yr} ${PN[h[0].t]}.`;
+      else if(h.length>=2)why=`It allows ${r.san}, forking ${yr} ${PN[h[0].t]} and ${PN[h[1].t]}.`;
+      else if(chk)why=`It allows the strong check ${r.san}.`;
+      else why=`It lets the opponent play ${r.san}.`}}
+  let better='';
+  if(bm){const B=bm.m;
+    if(a&&a.mate!=null&&((m.color==='w'&&a.mate>0)||(m.color==='b'&&a.mate<0)))better=`${Yo} had mate in ${Math.abs(a.mate)} starting with ${B.san}.`;
+    else if(B.captured)better=`Better was ${B.san}, which takes the ${PN[B.captured]}.`;
+    else better=`Better was ${B.san}: it ${join(purpose(before,B))}.`}
+  let cost='';if(a&&b&&a.mate==null&&b.mate==null){const d=Math.round(((m.color==='w'?a.cp-b.cp:b.cp-a.cp))/10)/10;if(d>=0.5)cost=` That costs about ${d.toFixed(1)} pawns.`}
+  return `${t} ${why}${cost} ${better}`.replace(/\s+/g,' ').trim();
+}
+
 /* ---------- REVIEW ---------- */
 const R={data:null,pos:[],moves:[],ev:[],best:[],cls:[],i:0,go(){}};
 const CLS={blunder:['??','Blunder','t-blunder'],mistake:['?','Mistake','t-mistake'],inacc:['?!','Inaccuracy','t-inacc'],best:['★','Best move','t-best'],good:['✓','Good','t-good']};
@@ -246,7 +301,7 @@ async function openReview(data){
   $('#rvF',root).onclick=()=>R.go(0);$('#rvP',root).onclick=()=>R.go(R.i-1);$('#rvN',root).onclick=()=>R.go(R.i+1);$('#rvL',root).onclick=()=>R.go(R.moves.length);
   $('#rvA',root).onclick=()=>openAnalyze(R.pos[R.i],board.flip);
   $('#rvList',root).addEventListener('click',e=>{const b=e.target.closest('.mv');if(b)R.go(+b.dataset.i)});
-  R.go=i=>{R.i=Math.max(0,Math.min(R.moves.length,i));renderReview()};
+  R.go=i=>{R.i=Math.max(0,Math.min(R.moves.length,i));R.nav=true;renderReview()};
   classify();renderReview();
   if(R.ev.length<R.pos.length){
     $('#rvProg',root).hidden=false;
@@ -300,12 +355,11 @@ function renderReview(){
   else{const cl=R.cls[i-1];const num=Math.ceil(i/2)+(mv.color==='w'?'. ':'… ');
     now=`<div class="banner">${num}${esc(mv.san)} ${cl?`<span class="tag ${CLS[cl][2]}">${CLS[cl][0]}</span> <span style="font-size:20px">${CLS[cl][1]}</span>`:''}</div>
       <div class="lab-hint">Eval after: ${esc(evTxt(R.ev[i])||'…')}</div>
-      ${R.best[i-1]&&cl&&cl!=='best'?`<div style="margin-top:6px">Stockfish preferred <b>${esc(uciToSan(R.pos[i-1],R.best[i-1]))}</b> <span class="lab-hint">(green arrow)</span></div>`:''}`}
+      <div class="explain">${esc(explain(i-1))}</div>
+      ${R.best[i-1]&&cl&&cl!=='best'?`<div class="lab-hint" style="margin-top:4px">Green arrow = Stockfish's move</div>`:''}`}
   $('#rvNow',root).innerHTML=now;
-  if(i>0&&R.cls[i-1]&&mv.color===R.me&&(R.cls[i-1]==='blunder'||R.cls[i-1]==='mistake')&&R.lastSaid!==i){R.lastSaid=i;
-    const bm=R.best[i-1]?uciToSan(R.pos[i-1],R.best[i-1]):'';
-    coach(`${Math.ceil(i/2)}${mv.color==='b'?'…':'.'} ${mv.san} was a ${R.cls[i-1]==='blunder'?'blunder':'mistake'}.`,bm?`Stockfish wanted ${bm}. Before a move like this, check what your opponent can capture or attack next.`:'')}
-  else if(i>0&&R.cls[i-1]==='best'&&mv.color===R.me&&R.lastSaid!==i&&Math.random()<.35){R.lastSaid=i;coach(`${mv.san}: that is exactly what Stockfish would play.`,'')}
+  if(R.nav&&i>0&&R.cls[i-1]&&R.lastSaid!==i){R.lastSaid=i;R.nav=false;const cl=R.cls[i-1];
+    coach(`${Math.ceil(i/2)}${mv.color==='b'?'…':'.'} ${mv.san}: ${CLS[cl][1]}${cl==='blunder'?'!':''}`,explain(i-1).replace(/^(Best move!|Good move\.)\s*/,''))}
   let h='';for(let k=0;k<R.moves.length;k+=2){
     const cell=j=>{if(j>=R.moves.length)return'<span></span>';const cl=R.cls[j];return `<button class="mv${R.i===j+1?' on':''}" data-i="${j+1}">${esc(R.moves[j].san)}${cl&&cl!=='good'?`<span class="tag ${CLS[cl][2]}">${CLS[cl][0]}</span>`:''}</button>`};
     h+=`<span class="n">${k/2+1}.</span>${cell(k)}${cell(k+1)}`}
