@@ -99,6 +99,9 @@ body.open #scrim{opacity:1;pointer-events:auto}body.open #side{transform:none;bo
 @media(max-width:600px){.elo .tick{justify-content:flex-start}}
 .elo .chg{font-weight:700;font-size:18px}.elo .up{color:var(--win)}.elo .dn{color:var(--loss)}
 @media(max-width:600px){.who{flex-wrap:wrap}.elo{margin-left:0;width:100%;text-align:left}.elo .lab{justify-content:flex-start}}
+.viewbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:10px 12px;margin-bottom:18px;border:1px solid var(--gold);background:#0d1830}
+.viewbar .btn{min-height:38px}
+.whot{min-width:0}.whot .pf-meta{margin-top:8px}
 .who strong{font:400 clamp(30px,4vw,40px)/1 VT323,monospace}
 .who img{width:clamp(88px,12vw,120px);height:clamp(88px,12vw,120px);border-radius:2px;background:var(--sq);object-fit:cover}
 </style>
@@ -244,7 +247,7 @@ a{color:#6f9bff}
 @media(max-width:600px){table{font-size:17px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
 </style>
 <section id="home" class="band" hidden><div class="wrap">
-  <div class="hhead"><div><h2 style="margin:0">Leaderboards</h2><p class="mute small" style="margin:2px 0 0">Click any player to see their profile.</p></div><div class="seg" id="lbTc" role="group" aria-label="Category"></div></div>
+  <div class="hhead"><div><h2 style="margin:0">Leaderboards</h2><p class="mute small" style="margin:2px 0 0">Click any player to see their full stats.</p></div><div class="seg" id="lbTc" role="group" aria-label="Category"></div></div>
   <section class="card lvl" id="lvl" hidden></section>
   <div class="lbgrid">
     <section class="card"><div class="lbh"><h3>World top 50</h3><span class="mute small" id="lbWorldSt"></span></div><div class="lb" id="lbWorld"></div></section>
@@ -465,28 +468,52 @@ function norm(g,u){
     acc:g.accuracies?g.accuracies[me]:null,fam:o.fam,name:o.name,pgn:g.pgn||'',me:mine.username};
 }
 
-async function analyze(u){
-  u=u.trim().toLowerCase();if(!u)return;
+let MY=null,anTok=0;
+function whoHtml(prof,st,viewing){
+  const cc=flag(prof.country),on=prof.last_online&&Date.now()/1000-prof.last_online<300;
+  const meta=[prof.name&&prof.name.toLowerCase()!==String(prof.username).toLowerCase()&&esc(prof.name),cc&&`<span class="flag" style="margin:0">${esc(cc)}</span>${prof.location?' '+esc(prof.location):''}`,
+    prof.last_online&&`<span class="${on?'pf-on':''}">${on?'● online now':'last online '+esc(ago(prof.last_online))}</span>`,
+    prof.joined&&'joined '+esc(new Date(prof.joined*1000).toLocaleDateString(undefined,{month:'short',year:'numeric'})),
+    prof.followers!=null&&esc(Number(prof.followers).toLocaleString())+' followers',prof.league&&esc(prof.league)+' league',st&&st.fide?'FIDE '+esc(st.fide):''].filter(Boolean);
+  const vs=viewing&&MY?MY.games.filter(g=>g.opp.toLowerCase()===String(prof.username).toLowerCase()):[];
+  const w=vs.filter(g=>g.out==='W').length,l=vs.filter(g=>g.out==='L').length,d=vs.length-w-l;
+  return `${viewing?`<div class="viewbar"><button class="btn ghost" id="backMine">← Back to my stats</button><span class="mute">Viewing <b style="color:var(--ink);font-weight:400">${esc(prof.username)}</b>${vs.length?` · you vs them: <span class="up">${w}W</span> <span class="dn">${l}L</span> ${d}D`:''}</span>${prof.url?`<a href="${esc(prof.url)}" target="_blank" rel="noopener">Chess.com ↗</a>`:''}</div>`:''}
+    <div class="who">${prof.avatar?`<img src="${esc(prof.avatar)}" alt="">`:`<span class="av" style="width:110px;height:110px;font-size:48px;margin:0">${esc(String(prof.username||'?')[0].toUpperCase())}</span>`}
+      <div class="whot"><strong>${prof.title?`<span class="ttl" style="font-size:20px;vertical-align:6px">${esc(prof.title)}</span>`:''}${esc(prof.username)}</strong>${meta.length?`<div class="pf-meta">${meta.map(x=>`<span>${x}</span>`).join('')}</div>`:''}</div>
+      <div class="elo" id="elo" hidden></div></div>`;
+}
+async function openPlayer(u){
+  u=String(u).toLowerCase();if(!me||!me.chess)return;
+  if(u===me.chess)return backToMine();
+  if(!S.viewing&&S.user===me.chess)MY=S;
+  setView('stats',true);scrollTo(0,0);await analyze(u,true);
+}
+function backToMine(){
+  if(S.viewing&&MY&&MY.user===me.chess){anTok++;S=MY;MY=null;$('#who').innerHTML=whoHtml(S.prof||{username:S.user},S.stats,false);renderRates();render();$('#out').hidden=!S.games.length;status(`${S.games.length} games loaded.`);startPoll()}
+  else if(S.viewing||S.user!==me.chess)analyze(me.chess);
+}
+async function analyze(u,viewing){
+  u=u.trim().toLowerCase();if(!u)return;const my=++anTok;viewing=!!viewing&&u!==(me&&me.chess);
   stopPoll();$('#months').disabled=true;$('#out').hidden=true;$('#who').innerHTML='';
   try{
     status('Looking up '+u+'…');
     let prof;
     try{prof=await j(API+encodeURIComponent(u))}catch(err){if(err.message==='404')throw new Error('No Chess.com player named "'+u+'".');throw err}
-    AVC[u]=prof.avatar||'';fillAv();
-    const stats=await j(API+encodeURIComponent(u)+'/stats').catch(()=>({}));
-    $('#who').innerHTML=`<div class="who">${prof.avatar?`<img src="${esc(prof.avatar)}" alt="">`:''}<strong>${esc(prof.name||prof.username)}</strong><div class="elo" id="elo" hidden></div></div>`;
+    if(my!==anTok)return;AVC[u]=prof.avatar||'';fillAv();
+    const stats=await j(API+encodeURIComponent(u)+'/stats').catch(()=>({}));if(my!==anTok)return;
+    $('#who').innerHTML=whoHtml(prof,stats,viewing);
     const arch=(await j(API+encodeURIComponent(u)+'/games/archives')).archives||[];
     const take=arch.slice(-(+$('#months').value)).reverse();
     let games=[];
     for(let i=0;i<take.length;i++){
       status(`Downloading games… month ${i+1} of ${take.length}`);
-      const m=await j(take[i]).catch(()=>({games:[]}));
+      const m=await j(take[i]).catch(()=>({games:[]}));if(my!==anTok)return;
       games=games.concat((m.games||[]).filter(g=>g.rules==='chess'));
     }
-    S={user:u,stats,tc:'all',games:games.map(g=>norm(g,u)).sort((a,b)=>b.end-a.end)};
+    S={user:u,stats,prof,viewing,tc:'all',games:games.map(g=>norm(g,u)).sort((a,b)=>b.end-a.end)};
     status(S.games.length?`${S.games.length} games loaded.`:'No standard chess games in that period. Try a longer range.');
     if(S.games.length){renderRates();render();$('#out').hidden=false}
-    startPoll();
+    if(!viewing)startPoll();
   }catch(err){status(err.message==='Failed to fetch'?'Could not reach Chess.com. Check your connection and try again.':err.message)}
   finally{$('#months').disabled=false}
 }
@@ -533,8 +560,7 @@ const pct=(n,d)=>d?Math.round(100*n/d):0;
 const score=gs=>gs.length?Math.round(100*gs.reduce((s,g)=>s+(g.out==='W'?1:g.out==='D'?.5:0),0)/gs.length):0;
 
 function render(){
-  if(window.Lab)Lab.setGames(S.games,S.user);
-  if(document.body.dataset.view==='home')Home.render();
+  if(!S.viewing){if(window.Lab)Lab.setGames(S.games,S.user);if(document.body.dataset.view==='home')Home.render()}
   for(const b of document.querySelectorAll('#tabs button'))b.setAttribute('aria-pressed',b.dataset.tc===S.tc);
   const G=S.tc==='all'?S.games:S.games.filter(g=>g.tc===S.tc);
   const c=k=>G.filter(g=>g.out===k).length,W=c('W'),D=c('D'),L=c('L');
@@ -555,7 +581,7 @@ function render(){
   const lr=Object.entries(lc).sort((a,b)=>b[1]-a[1]);
   $('#lose').innerHTML=lr.length?lr.map(([k,n])=>`<div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between"><span>${esc(CAUSE[k]||k)}</span><span class="mute">${n} · ${pct(n,L)}%</span></div><div class="bar2" style="width:${pct(n,L)}%"></div></div>`).join(''):'<p class="mute">No losses in this set. Nice.</p>';
 
-  Coach.set(buildInsights(G,{L,W,D,lc,op,wh,bl,acc,accs}));
+  if(!S.viewing)Coach.set(buildInsights(G,{L,W,D,lc,op,wh,bl,acc,accs}));
 
   $('#games').innerHTML=`<thead><tr><th>Result</th><th>Opponent</th><th>Opening</th><th>Type</th><th class="n">Date</th><th></th></tr></thead><tbody>${G.slice(0,25).map(g=>`<tr><td><span class="res ${g.out}">${g.out}</span> <span class="small mute">${esc(why(g))}</span></td><td>${av(g.opp)}<a href="${esc(g.url)}">${esc(g.opp)}</a> <span class="mute">(${esc(g.oppR)})</span></td><td>${esc(g.name)}</td><td>${ICON[g.tc]?ICON[g.tc].replace('class="ic"','class="ic" style="width:18px;height:18px;vertical-align:-4px;margin-right:4px"'):''}${esc(TC[g.tc]||g.tc)} · ${g.color==='white'?'White':'Black'}</td><td class="n">${new Date(g.end).toLocaleDateString()}</td><td class="n"><button class="btn ghost rvb" data-u="${esc(g.url)}">Review</button></td></tr>`).join('')}</tbody>`;
 
@@ -735,7 +761,7 @@ const LBN={rapid:'Rapid',blitz:'Blitz',bullet:'Bullet',daily:'Daily',puzzles:'Pu
 const Home={tc:null,world:null,near:{},busy:false,tok:0};
 const flag=u=>{const c=(String(u||'').split('/').pop()||'').toUpperCase();return /^[A-Z]{2}$/.test(c)&&!/^X/.test(c)?c:''};
 const lbRow=(o)=>`<button class="lbr${o.you?' you':''}${o.rank<=3&&o.world?' top3':''}" data-u="${esc(o.username)}"><span class="rk">#${esc(o.rank)}</span>${o.avatar?`<img src="${esc(o.avatar)}" alt="" loading="lazy">`:av(o.username)}<span class="nm">${o.title?`<span class="ttl">${esc(o.title)}</span>`:''}${esc(o.username)}${o.flag?`<span class="flag">${o.flag}</span>`:''}${o.sub?`<small>${esc(o.sub)}</small>`:''}</span><span class="sc">${esc(o.score??'—')}${o.extra?`<small>${o.extra}</small>`:''}</span></button>`;
-function setView(v){document.body.dataset.view=v;for(const b of $('#views').children)b.setAttribute('aria-pressed',b.dataset.v===v);try{localStorage.setItem('cc_view',v)}catch(_){}if(v==='home')Home.render();if(v==='stats'&&S.games.length)drawChart()}
+function setView(v,keep){if(!keep&&S.viewing)backToMine();document.body.dataset.view=v;for(const b of $('#views').children)b.setAttribute('aria-pressed',b.dataset.v===v);try{localStorage.setItem('cc_view',v)}catch(_){}if(v==='home')Home.render();if(v==='stats'&&S.games.length)drawChart()}
 $('#views').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setView(b.dataset.v)});
 /* Estimated share of Chess.com players at or below a rating. Anchored to figures players have reported
    from Chess.com's own stats pages (≈2024–25): median ≈400, 1000 ≈ 81st pct, 1200–1250 ≈ 90th, 1500 ≈ 95th,
@@ -828,7 +854,8 @@ async function showProfile(u){
 }
 $('#prof').addEventListener('click',e=>{if(e.target.id==='prof')e.target.close();if(e.target.closest('.rvb'))$('#prof').close()});
 $('#lbTc').addEventListener('click',e=>{const b=e.target.closest('button');if(b){Home.tc=b.dataset.tc;Home.tcUser=true;Home.render()}});
-document.getElementById('home').addEventListener('click',e=>{const b=e.target.closest('.lbr');if(b)showProfile(b.dataset.u)});
+document.getElementById('home').addEventListener('click',e=>{const b=e.target.closest('.lbr');if(b)openPlayer(b.dataset.u)});
+document.addEventListener('click',e=>{if(e.target.closest('#backMine'))backToMine()});
 function reviewGame(g){if(g&&window.Lab)Lab.reviewGame(g)}
 const svg=$('#chart'),tip=$('#ctip');
 let CH=null,cN=0,animKey='',hovI=-1;
@@ -894,7 +921,7 @@ const ro=new ResizeObserver(()=>{if(S.games.length)drawChart()});ro.observe(svg)
 
 document.addEventListener('click',e=>{const b=e.target.closest('.rvb');if(b){const g=S.games.find(x=>x.url===b.dataset.u);if(g)reviewGame(g)}
   if(e.target.closest('#labR'))window.Lab&&Lab.pick();if(e.target.closest('#labA'))window.Lab&&Lab.analyze();if(e.target.closest('#labP'))window.Lab&&Lab.play()});
-$('#months').addEventListener('change',()=>{if(me&&me.chess)analyze(me.chess)});
+$('#months').addEventListener('change',()=>{if(me&&me.chess)analyze(S.user||me.chess,S.viewing)});
 $('#wsu').onclick=()=>openDlg('signup');$('#wli').onclick=()=>openDlg('login');
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.tc=b.dataset.tc;render()}});
 
