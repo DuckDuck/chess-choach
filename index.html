@@ -151,7 +151,8 @@ dialog label{display:grid;gap:4px;font-weight:500;font-size:18px}
 .tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
 .tabs button{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 16px;cursor:pointer}
 .tabs button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
-.rates{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:24px}
+.rates{display:flex;flex-wrap:wrap;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:2px;overflow:hidden;margin-bottom:24px}
+.rates .rate{flex:1 1 150px;border:0;border-radius:0}
 .rate b{display:block;font:400 clamp(36px,4vw,46px)/1 VT323,monospace}
 .rate span{display:block}
 .rh{display:flex!important;align-items:center;gap:8px;font-weight:600;color:var(--ink)}
