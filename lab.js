@@ -293,7 +293,8 @@ function renderReview(){
   let h='';for(let k=0;k<R.moves.length;k+=2){
     const cell=j=>{if(j>=R.moves.length)return'<span></span>';const cl=R.cls[j];return `<button class="mv${R.i===j+1?' on':''}" data-i="${j+1}">${esc(R.moves[j].san)}${cl&&cl!=='good'?`<span class="tag ${CLS[cl][2]}">${CLS[cl][0]}</span>`:''}</button>`};
     h+=`<span class="n">${k/2+1}.</span>${cell(k)}${cell(k+1)}`}
-  const L=$('#rvList',root);L.innerHTML=h;const on=L.querySelector('.on');if(on)on.scrollIntoView({block:'nearest'});
+  const L=$('#rvList',root);const keep=L.scrollTop;L.innerHTML=h;L.scrollTop=keep;const on=L.querySelector('.on');
+  if(on){const lr=L.getBoundingClientRect(),or=on.getBoundingClientRect();if(or.top<lr.top)L.scrollTop-=lr.top-or.top;else if(or.bottom>lr.bottom)L.scrollTop+=or.bottom-lr.bottom}
 }
 
 /* ---------- ANALYZE ---------- */
