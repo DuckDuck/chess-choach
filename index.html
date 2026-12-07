@@ -57,8 +57,9 @@ body.open #scrim{opacity:1;pointer-events:auto}body.open #side{transform:none;bo
 #side hr{border:0;border-top:1px solid var(--line);width:100%;margin:4px 0}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:20px;background:var(--sq);color:#1b1f14;font-size:14px;font-weight:600}
 #status{min-height:24px;font-weight:500;margin-bottom:12px}
-.who{display:flex;align-items:center;gap:14px;margin-bottom:20px}
-.who img{width:52px;height:52px;border-radius:10px;background:var(--sq);object-fit:cover}
+.who{display:flex;align-items:center;gap:18px;margin-bottom:24px}
+.who strong{font:800 clamp(24px,3vw,32px)/1.1 Sora,sans-serif}
+.who img{width:clamp(88px,12vw,120px);height:clamp(88px,12vw,120px);border-radius:16px;background:var(--sq);object-fit:cover}
 </style>
 <nav class="bar"><div class="wrap">
   <div id="acctBox"></div>
@@ -362,7 +363,7 @@ async function analyze(u){
     try{prof=await j(API+encodeURIComponent(u))}catch(err){if(err.message==='404')throw new Error('No Chess.com player named "'+u+'".');throw err}
     AVC[u]=prof.avatar||'';fillAv();
     const stats=await j(API+encodeURIComponent(u)+'/stats').catch(()=>({}));
-    $('#who').innerHTML=`<div class="who">${prof.avatar?`<img src="${esc(prof.avatar)}" alt="">`:''}<div><strong>${esc(prof.name||prof.username)}</strong><br><a href="${esc(prof.url)}">chess.com/member/${esc(prof.username)}</a></div></div>`;
+    $('#who').innerHTML=`<div class="who">${prof.avatar?`<img src="${esc(prof.avatar)}" alt="">`:''}<strong>${esc(prof.name||prof.username)}</strong></div>`;
     const arch=(await j(API+encodeURIComponent(u)+'/games/archives')).archives||[];
     const take=arch.slice(-(+$('#months').value)).reverse();
     let games=[];
