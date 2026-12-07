@@ -36,20 +36,21 @@ h2{font-size:28px;margin-bottom:14px;letter-spacing:-.01em}
 .chint{margin:6px 0 0}
 @keyframes drawln{from{stroke-dashoffset:var(--len)}to{stroke-dashoffset:0}}
 .ln.anim{stroke-dasharray:var(--len);animation:drawln .9s ease-out both}
-.coach{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:center;margin-bottom:20px;background:radial-gradient(circle at 120px 50%,rgba(61,116,245,.16),transparent 260px),var(--card)}
-.cube{width:clamp(150px,22vw,230px);aspect-ratio:1;position:relative}
-.cube canvas{position:absolute;inset:0;width:100%;height:100%}
-.clabel{display:flex;justify-content:space-between;gap:10px;color:#6f9bff;font-size:18px;margin-bottom:6px}
-.say{min-height:5.4em;font-size:23px;line-height:1.3;cursor:pointer;white-space:pre-wrap}
-.say b{color:#cfdcff;font-weight:400}
+.coach{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;background:#000;border:1px solid #1d2a48;border-radius:2px;padding:12px 14px;overflow:hidden}
+.coach::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.35) 0 1px,transparent 1px 3px)}
+.cube{width:112px;aspect-ratio:1;position:relative}
+.cube canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
+.clabel{display:flex;justify-content:space-between;gap:10px;color:#6f9bff;font-size:17px;margin-bottom:4px}
+.say{min-height:4em;font-size:20px;line-height:1.25;cursor:pointer;white-space:pre-wrap;color:#dfe8ff}
 .say::after{content:"█";color:#6f9bff;animation:blink 1s steps(1) infinite;margin-left:2px}
 @keyframes blink{50%{opacity:0}}
-.cact{min-height:0;margin:6px 0}
-.cact .btn{min-height:38px;font-size:19px}
-.asks{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.asks button{background:var(--bg);border:1px solid var(--line);color:var(--ink);padding:0 12px;min-height:38px;font-size:19px;cursor:pointer;border-radius:2px}
+.cact{margin:4px 0}
+.cact .btn{min-height:34px;font-size:18px}
+.asks{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;position:relative;z-index:1}
+.asks button{background:#05070c;border:1px solid #1d2a48;color:var(--ink);padding:0 10px;min-height:34px;font-size:17px;cursor:pointer;border-radius:2px}
 .asks button:hover,.asks button:focus-visible{border-color:var(--gold);color:#fff}
-@media(max-width:640px){.coach{grid-template-columns:minmax(0,1fr)}.cube{margin:0 auto;width:170px}}
+.cact{position:relative;z-index:1}
+@media(max-width:480px){.coach{grid-template-columns:minmax(0,1fr)}.cube{margin:0 auto;width:96px}}
 .notesH{font-size:24px;margin:22px 0 12px;padding-top:18px;border-top:1px solid var(--line)}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
 .scroll{overflow-x:auto}
 button,input,select{font:inherit;font-size:20px;min-height:44px;border-radius:2px}
@@ -205,7 +206,7 @@ a{color:#6f9bff}
         <option value="1">Last month</option><option value="3" selected>Last 3 months</option><option value="6">Last 6 months</option><option value="12">Last 12 months</option>
       </select>
   </div>
-  <section class="card coach" id="coach" aria-label="AI coach">
+  <div id="coachHome" hidden><section class="coach" id="coach" aria-label="AI coach">
     <div class="cube"><canvas id="tess" aria-hidden="true"></canvas></div>
     <div class="ctext">
       <div class="clabel"><span>COACH.EXE</span><span class="mute" id="cmeta"></span></div>
@@ -213,7 +214,7 @@ a{color:#6f9bff}
       <div class="cact" id="cact"></div>
       <div class="asks" id="asks"><button data-q="tip">&gt; Next insight</button><button data-q="plan">&gt; What should I practice?</button><button data-q="why">&gt; Why do I lose?</button><button data-q="best">&gt; What am I good at?</button></div>
     </div>
-  </section>
+  </section></div>
   <div class="top2">
     <section class="card"><div class="chead"><h2 id="chartT">Rating over these games</h2><div class="seg" id="cnum" role="group" aria-label="How many games"><button data-n="20">Last 20</button><button data-n="50">Last 50</button><button data-n="0" aria-pressed="true">All</button></div></div>
       <div class="fig big" id="fig"><svg id="chart" role="img" aria-label="Rating chart. Hover or use arrow keys to see each game." tabindex="0"></svg><div class="ctip" id="ctip" hidden></div></div>
@@ -228,7 +229,7 @@ a{color:#6f9bff}
 
 <footer class="band mute small"><div class="wrap">Data from the <a href="https://www.chess.com/news/view/published-data-api">Chess.com Published-Data API</a>. Recent games can take a few minutes to appear there.</div></footer>
 
-<script src="lab.js?v=6"></script>
+<script src="lab.js?v=7"></script>
 <script>
 {
 /* ===== ACCOUNTS =====
@@ -587,7 +588,7 @@ function buildInsights(G,x){
 }
 const Coach={ins:[],i:0,typing:null,full:'',talk:0,
   set(ins){const first=!this.ins.length||this.user!==S.user;this.ins=ins;this.user=S.user;this.ctx=arguments;
-    $('#cmeta').textContent=`${S.games.length} games scanned`;if(first){this.i=0;this.say(`Hi ${S.user}. I studied your ${S.games.length} games.\n`,ins[0])}},
+    $('#cmeta').textContent=`${S.games.length} games`;if(first){this.i=0;this.say(`Hi ${S.user}. I studied your ${S.games.length} games.\n`,ins[0])}},
   say(pre,ins){const txt=pre+(ins?ins.h+(ins.b?'\n'+ins.b:''):'');this.full=txt;this.act=ins&&ins.act;clearInterval(this.typing);const el=$('#say');$('#cact').innerHTML='';let k=0;this.talk=1;
     const fin=()=>{clearInterval(this.typing);this.typing=null;el.textContent=txt;this.talk=0;if(this.act)$('#cact').innerHTML=`<button class="btn" data-rv="${esc(this.act.url)}">${esc(this.act.label)} →</button>`};
     if(matchMedia('(prefers-reduced-motion: reduce)').matches)return fin();
@@ -612,6 +613,8 @@ const Coach={ins:[],i:0,typing:null,full:'',talk:0,
       return this.say('Your strengths:\n',{h:g.map(x=>x.h).join('\n'),b:''})}
   }
 };
+document.addEventListener('labopen',()=>{const slot=document.getElementById('labCoach');if(slot&&!slot.contains($('#coach')))slot.appendChild($('#coach'))});
+document.addEventListener('coach',e=>{if(e.detail)Coach.say('',e.detail)});
 $('#asks').addEventListener('click',e=>{const b=e.target.closest('button');if(b)Coach.ask(b.dataset.q)});
 $('#say').addEventListener('click',()=>{if(Coach.typing)Coach.fin()});
 $('#cact').addEventListener('click',e=>{const b=e.target.closest('[data-rv]');if(b){const g=S.games.find(x=>x.url===b.dataset.rv);if(g)reviewGame(g)}});
@@ -624,16 +627,16 @@ $('#cact').addEventListener('click',e=>{const b=e.target.closest('[data-rv]');if
   const rot=(p,a,b,th)=>{const c=Math.cos(th),s=Math.sin(th),x=p[a],y=p[b];p[a]=x*c-y*s;p[b]=x*s+y*c};
   const frame=now=>{requestAnimationFrame(frame);if(!vis||document.hidden){last=now;return}
     const dt=Math.min(50,now-last);last=now;const sp=(slow?.15:1)*(Coach.talk?2.6:1);ang+=dt*.00055*sp;glow+=((Coach.talk?1:0)-glow)*.08;
-    const r=cv.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1),W=Math.round(r.width*dpr),H=Math.round(r.height*dpr);
+    const dpr=.5,W=64,H=64;
     if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
-    cx.clearRect(0,0,W,H);const sc=Math.min(W,H)*.27;
+    cx.clearRect(0,0,W,H);const sc=Math.min(W,H)*.3;cx.imageSmoothingEnabled=false;
     const P=V.map(v0=>{const p=v0.slice();rot(p,0,3,ang);rot(p,1,3,ang*.71);rot(p,2,3,ang*.43);rot(p,0,1,ang*.3);
       const k=1/(2.6-p[3]);const q=[p[0]*k,p[1]*k,p[2]*k];rot(q,0,2,ang*.5);rot(q,1,2,.45);const k2=1/(3.2-q[2]);
       return {x:W/2+q[0]*sc*k2*4.2,y:H/2+q[1]*sc*k2*4.2,w:p[3],z:q[2]}});
-    cx.lineCap='round';
+    cx.lineCap='square';
     for(const [a,b] of E){const A=P[a],B=P[b],d=(A.w+B.w+2)/4;
-      cx.strokeStyle=`rgba(${Math.round(90+80*d)},${Math.round(140+70*d)},255,${.35+.55*d})`;cx.lineWidth=(1.2+1.6*d)*dpr;
-      cx.shadowColor='#3d74f5';cx.shadowBlur=(6+14*glow)*dpr;cx.beginPath();cx.moveTo(A.x,A.y);cx.lineTo(B.x,B.y);cx.stroke()}
+      cx.strokeStyle=`rgba(${Math.round(90+80*d)},${Math.round(140+70*d)},255,${.35+.55*d})`;cx.lineWidth=d>.55?2:1;
+      cx.shadowColor='#3d74f5';cx.shadowBlur=1+3*glow;cx.beginPath();cx.moveTo(A.x,A.y);cx.lineTo(B.x,B.y);cx.stroke()}
     cx.shadowBlur=0;for(const p of P){const d=(p.w+1)/2,s=(2+2.5*d+2*glow)*dpr;cx.fillStyle=`rgba(207,220,255,${.5+.5*d})`;cx.fillRect(p.x-s/2,p.y-s/2,s,s)}
   };
   requestAnimationFrame(frame);

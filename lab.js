@@ -42,6 +42,7 @@ const css=`
 .sq .co.f{right:3px;bottom:2px}.sq .co.r{left:3px;top:2px}
 .sq.l .co{color:#3b5590}.sq.d .co{color:#a9b8d9}
 .arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.sidecol{display:flex;flex-direction:column;gap:14px;min-width:0}
 .side{display:flex;flex-direction:column;gap:14px;min-width:0}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:2px;padding:14px 16px}
 .panel h3{font-size:24px;margin:0 0 8px}
@@ -145,6 +146,9 @@ const Eng={
   }
 };
 
+/* ---------- coach hook (the page's coach listens for these) ---------- */
+const coach=(h,b)=>document.dispatchEvent(new CustomEvent('coach',{detail:{h,b:b||''}}));
+
 /* ---------- helpers ---------- */
 const FILES='abcdefgh';
 const wp=cp=>50+50*(2/(1+Math.exp(-0.00368208*cp))-1);
@@ -202,8 +206,9 @@ function shell(){
   if(root)return;
   root=document.createElement('div');root.id='lab';root.hidden=true;root.setAttribute('role','dialog');root.setAttribute('aria-label','Stockfish');
   root.innerHTML=`<div class="lab-top"><div class="seg" id="labTabs" role="group" aria-label="Mode"><button data-m="review">Game review</button><button data-m="analyze">Analysis board</button><button data-m="play">Play Stockfish</button></div><span class="lab-hint" id="labEng">Stockfish 10</span><button class="x" id="labX" aria-label="Close">×</button></div>
-  <div class="lab-body"><div class="bwrap"><div class="evbar" id="evb"></div><div id="bd"></div></div><div class="side" id="labSide"></div></div>`;
+  <div class="lab-body"><div class="bwrap"><div class="evbar" id="evb"></div><div id="bd"></div></div><div class="sidecol"><div id="labCoach"></div><div class="side" id="labSide"></div></div></div>`;
   document.body.appendChild(root);
+  document.dispatchEvent(new Event('labopen'));
   board=Board($('#bd',root),{interactive:()=>mode==='analyze'||(mode==='play'&&P.live&&P.game.turn()===P.me),onMove:m=>mode==='analyze'?A.move(m):P.move(m)});
   $('#labX',root).onclick=close;
   $('#labTabs',root).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const m=b.dataset.m;
@@ -259,6 +264,13 @@ async function openReview(data){
     if(data.url)ls.set(key,{ev:R.ev,best:R.best});
   }
   $('#rvProg',root).hidden=true;classify();renderReview();
+  if(my!==token)return;
+  const mine=R.cls.map((c,j)=>({c,j})).filter(x=>R.moves[x.j].color===R.me);
+  const nb=mine.filter(x=>x.c==='blunder').length,nm=mine.filter(x=>x.c==='mistake').length;
+  const a=R.acc[R.me].length?Math.round(R.acc[R.me].reduce((x,y)=>x+y,0)/R.acc[R.me].length):null;
+  const fb=mine.find(x=>x.c==='blunder'||x.c==='mistake');
+  coach(`Review done: ${a!=null?a+'% accuracy, ':''}${nb} blunder${nb===1?'':'s'}, ${nm} mistake${nm===1?'':'s'}.`,
+    fb?`Your first big slip was move ${Math.floor(fb.j/2)+1}. ${R.moves[fb.j].san}. Jump there and compare it with the green arrow.`:'No big slips from you. Well played.');
 }
 function classify(){
   R.cls=[];R.acc={w:[],b:[]};
@@ -290,6 +302,10 @@ function renderReview(){
       <div class="lab-hint">Eval after: ${esc(evTxt(R.ev[i])||'…')}</div>
       ${R.best[i-1]&&cl&&cl!=='best'?`<div style="margin-top:6px">Stockfish preferred <b>${esc(uciToSan(R.pos[i-1],R.best[i-1]))}</b> <span class="lab-hint">(green arrow)</span></div>`:''}`}
   $('#rvNow',root).innerHTML=now;
+  if(i>0&&R.cls[i-1]&&mv.color===R.me&&(R.cls[i-1]==='blunder'||R.cls[i-1]==='mistake')&&R.lastSaid!==i){R.lastSaid=i;
+    const bm=R.best[i-1]?uciToSan(R.pos[i-1],R.best[i-1]):'';
+    coach(`${Math.ceil(i/2)}. ${mv.san} was a ${R.cls[i-1]==='blunder'?'blunder':'mistake'}.`,bm?`Stockfish wanted ${bm}. Before a move like this, check what your opponent can capture or attack next.`:'')}
+  else if(i>0&&R.cls[i-1]==='best'&&mv.color===R.me&&R.lastSaid!==i&&Math.random()<.35){R.lastSaid=i;coach(`${mv.san}: that is exactly what Stockfish would play.`,'')}
   let h='';for(let k=0;k<R.moves.length;k+=2){
     const cell=j=>{if(j>=R.moves.length)return'<span></span>';const cl=R.cls[j];return `<button class="mv${R.i===j+1?' on':''}" data-i="${j+1}">${esc(R.moves[j].san)}${cl&&cl!=='good'?`<span class="tag ${CLS[cl][2]}">${CLS[cl][0]}</span>`:''}</button>`};
     h+=`<span class="n">${k/2+1}.</span>${cell(k)}${cell(k+1)}`}
@@ -324,7 +340,7 @@ async function openAnalyze(fen,flip){
       if(A.bestNow)board.arrows=[[A.bestNow.slice(0,2),A.bestNow.slice(2,4),'#3d9a5a']],board.draw();
       $('#anD',root).textContent='Stockfish · depth '+depth;
       $('#anL',root).innerHTML=lines.map(L=>`<div class="line"><span class="ev">${esc(evTxt(L))}</span><span class="pv">${esc(pvSan(fen,L.pv))}</span></div>`).join('')};
-    Eng.search({fen,depth:18,multipv:3,onInfo:show,cancelled:()=>my!==token}).then(r=>{if(r&&my===token&&r.lines.length)show(r.lines,Math.max(...r.lines.map(l=>l.depth||0)),true)}).catch(e=>{$('#anD',root).textContent=e.message});
+    Eng.search({fen,depth:18,multipv:3,onInfo:show,cancelled:()=>my!==token}).then(r=>{if(r&&my===token&&r.lines.length){show(r.lines,Math.max(...r.lines.map(l=>l.depth||0)),true);const L0=r.lines[0],e=L0.mate!=null?Math.abs(L0.mate):L0.cp;const side=g.turn()==='w'?'White':'Black';coach(`Best move here: ${uciToSan(fen,r.best)}.`,L0.mate!=null?(L0.mate>0?'White':'Black')+` has mate in ${Math.abs(L0.mate)}.`:Math.abs(L0.cp)<40?'The position is about equal.':(L0.cp>0?'White':'Black')+` is better by about ${(Math.abs(L0.cp)/100).toFixed(1)} pawns.`)}}).catch(e=>{$('#anD',root).textContent=e.message});
   };
   A.upd();
 }
@@ -346,13 +362,14 @@ async function openPlay(){
   P.col=P.col||'w';mark();
   $('#plLv',root).onclick=e=>{const b=e.target.closest('button');if(b){P.lv=+b.dataset.l;ls.set('cc_lv',P.lv);mark()}};
   $('#plCol',root).onclick=e=>{const b=e.target.closest('button');if(b){P.col=b.dataset.c;mark()}};
-  $('#plNew',root).onclick=()=>{token++;Eng.stop();P.game=new Chess();P.me=P.col==='r'?(Math.random()<.5?'w':'b'):P.col;board.flip=P.me==='b';P.live=true;P.over='';P.upd();if(P.game.turn()!==P.me)P.think()};
+  $('#plNew',root).onclick=()=>{token++;Eng.stop();P.game=new Chess();P.me=P.col==='r'?(Math.random()<.5?'w':'b'):P.col;board.flip=P.me==='b';P.live=true;P.over='';P.upd();coach(`New game vs Stockfish level ${P.lv+1}.`,`You have ${P.me==='w'?'White':'Black'}. Develop your pieces, castle early, and check for threats every move.`);if(P.game.turn()!==P.me)P.think()};
   $('#plU',root).onclick=()=>{if(!P.game||P.over)return;token++;Eng.stop();P.game.undo();if(P.game.turn()!==P.me)P.game.undo();P.live=true;P.upd()};
-  $('#plRs',root).onclick=()=>{if(!P.live)return;P.live=false;P.over='You resigned. Stockfish wins.';token++;Eng.stop();P.upd()};
+  $('#plRs',root).onclick=()=>{if(!P.live)return;P.live=false;P.over='You resigned. Stockfish wins.';token++;Eng.stop();P.upd();coach('You resigned.','Press Review this game to find the move where it went wrong.')};
   $('#plRv',root).onclick=()=>openReview({pgn:P.game.pgn(),color:P.me==='w'?'white':'black',title:'You vs Stockfish level '+(P.lv+1),sub:new Date().toLocaleDateString()});
   P.move=m=>{if(!P.live||P.game.turn()!==P.me)return;if(P.game.move(m)){P.upd();if(!P.end())P.think()}};
   P.end=()=>{const g=P.game;if(!g.game_over())return false;P.live=false;
-    P.over=g.in_checkmate()?(g.turn()===P.me?'Checkmate. Stockfish wins.':'Checkmate! You win.'):g.in_stalemate()?'Stalemate: draw.':g.in_threefold_repetition()?'Draw by repetition.':g.insufficient_material()?'Draw: not enough material.':'Draw.';P.upd();return true};
+    P.over=g.in_checkmate()?(g.turn()===P.me?'Checkmate. Stockfish wins.':'Checkmate! You win.'):g.in_stalemate()?'Stalemate: draw.':g.in_threefold_repetition()?'Draw by repetition.':g.insufficient_material()?'Draw: not enough material.':'Draw.';P.upd();
+    const won=g.in_checkmate()&&g.turn()!==P.me;coach(won?`You beat level ${P.lv+1}!`:P.over,won?(P.lv<7?`Try level ${P.lv+2} next.`:'You beat the strongest level. Impressive.'):'Press Review this game to see where it turned.');return true};
   P.think=()=>{const my=++token;const [skill,depth,mt]=LV[P.lv];P.upd('Stockfish is thinking…');
     Eng.search({fen:P.game.fen(),skill,depth,movetime:mt,cancelled:()=>my!==token}).then(r=>{if(!r||my!==token||!P.live)return;
       const b=r.best;if(b&&b!=='(none)')P.game.move({from:b.slice(0,2),to:b.slice(2,4),promotion:b[4]||'q'});P.upd();P.end()}).catch(e=>P.upd(e.message))};
