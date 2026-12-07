@@ -5,40 +5,40 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Chess Coach</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=VT323&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
 <style>
 /* VOICE: a retro terminal readout of your chess.
    IDEA: the board itself — green and light squares, a clipboard of findings.
    PICTURE: your rating line drawn large across the page.
-   COLOUR/TYPE: near-black #05070c ground, dark blue #1f4fc4 dominant, bright blue #3d74f5 accent; IBM Plex Mono + VT323 (terminal).
+   COLOUR/TYPE: near-black #05070c ground, dark blue #1f4fc4 dominant, bright blue #3d74f5 accent; VT323 pixel terminal font throughout.
    LAYOUT: slim toolbar (search + account), link card, ratings, notes, chart, openings, endings, games. */
 :root{color-scheme:dark;--bg:#05070c;--card:#0b1324;--ink:#e6edfa;--mute:#8c9ab4;--line:#1a2742;--green:#1f4fc4;--sq:#16254a;--gold:#3d74f5;--win:#5fbf7a;--loss:#f07a6a;--draw:#8792a6}
 
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;overflow-x:clip}
-h2,h3{font-family:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;font-weight:700;line-height:1.1;margin:0;text-wrap:balance}
-h2{font-size:19px;margin-bottom:14px;letter-spacing:-.01em}
+body{margin:0;background:var(--bg);color:var(--ink);font:21px/1.3 VT323,ui-monospace,monospace;font-synthesis:none;-webkit-font-smoothing:none;overflow-x:clip}
+h2,h3{font-family:VT323,monospace;font-weight:400;line-height:1.1;margin:0;text-wrap:balance}
+h2{font-size:28px;margin-bottom:14px;letter-spacing:-.01em}
 .band{padding:clamp(20px,3vw,40px) max(5vw,16px)}.wrap{max-width:1240px;margin:auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:2px;padding:20px}
-.mute{color:var(--mute)}.small{font-size:13px}
+.mute{color:var(--mute)}.small{font-size:17px}
 .fig{position:relative;min-height:300px}.fig.big{min-height:clamp(300px,42vw,440px)}
 .top2{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;margin-bottom:20px}
 @media(max-width:900px){.top2{grid-template-columns:minmax(0,1fr)}}
 .chead{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:8px}.chead h2{margin:0}
 .seg{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:2px;padding:3px;gap:2px}
-.seg button{min-height:34px;border:0;background:none;color:var(--mute);padding:0 12px;border-radius:2px;cursor:pointer;font-size:14px;font-weight:600}
+.seg button{min-height:34px;border:0;background:none;color:var(--mute);padding:0 12px;border-radius:2px;cursor:pointer;font-size:18px;font-weight:600}
 .seg button[aria-pressed=true]{background:var(--green);color:#fff}
 #chart{cursor:crosshair;touch-action:pan-y;outline:none}#chart:focus-visible{outline:2px solid var(--gold);outline-offset:4px;border-radius:2px}
-.ctip{position:absolute;pointer-events:none;background:#0f1a33;border:1px solid #2a3c66;border-radius:2px;padding:10px 12px;min-width:190px;max-width:240px;font-size:13px;line-height:1.4;box-shadow:0 10px 30px rgba(0,0,0,.5);z-index:2}
-.ctip .r{font:400 30px/1 VT323,'IBM Plex Mono',monospace;margin:2px 0 6px;display:flex;align-items:baseline;gap:8px}
-.ctip .d{font:700 13px 'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace}.ctip .up{color:var(--win)}.ctip .dn{color:var(--loss)}
-.ctip .res{width:auto;padding:0 6px;font-size:12px;margin-right:4px}
+.ctip{position:absolute;pointer-events:none;background:#0f1a33;border:1px solid #2a3c66;border-radius:2px;padding:10px 12px;min-width:190px;max-width:240px;font-size:17px;line-height:1.4;box-shadow:0 10px 30px rgba(0,0,0,.5);z-index:2}
+.ctip .r{font:400 30px/1 VT323,monospace;margin:2px 0 6px;display:flex;align-items:baseline;gap:8px}
+.ctip .d{font:400 18px VT323,monospace}.ctip .up{color:var(--win)}.ctip .dn{color:var(--loss)}
+.ctip .res{width:auto;padding:0 6px;font-size:16px;margin-right:4px}
 .chint{margin:6px 0 0}
 @keyframes drawln{from{stroke-dashoffset:var(--len)}to{stroke-dashoffset:0}}
 .ln.anim{stroke-dasharray:var(--len);animation:drawln .9s ease-out both}
-.notesH{font-size:18px;margin:22px 0 12px;padding-top:18px;border-top:1px solid var(--line)}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.notesH{font-size:24px;margin:22px 0 12px;padding-top:18px;border-top:1px solid var(--line)}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
 .scroll{overflow-x:auto}
-button,input,select{font:inherit;font-size:16px;min-height:44px;border-radius:2px}
+button,input,select{font:inherit;font-size:20px;min-height:44px;border-radius:2px}
 input,select{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px}
 .btn{border:0;padding:0 18px;background:var(--green);color:#fff;font-weight:600;cursor:pointer}
 .btn.gold{background:var(--gold);color:#fff}.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
@@ -67,22 +67,22 @@ input,select{border:1px solid var(--line);background:var(--card);color:var(--ink
 body.open #scrim{opacity:1;pointer-events:auto}body.open #side{transform:none;box-shadow:-12px 0 40px rgba(0,0,0,.25)}
 #side .top{display:flex;justify-content:space-between;align-items:center}
 #side .prof{display:flex;align-items:center;gap:12px}
-#side .prof .av{width:56px;height:56px;border-radius:2px;margin:0;font-size:22px}
+#side .prof .av{width:56px;height:56px;border-radius:2px;margin:0;font-size:30px}
 #side .btn{width:100%}
 #side hr{border:0;border-top:1px solid var(--line);width:100%;margin:4px 0}
-.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:2px;background:var(--sq);color:var(--ink);font-size:14px;font-weight:600}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:2px;background:var(--sq);color:var(--ink);font-size:18px;font-weight:600}
 #status{min-height:24px;font-weight:500;margin-bottom:12px}
 .who{display:flex;align-items:center;gap:18px;margin-bottom:24px}
 .elo{margin-left:auto;text-align:right}
-.elo .lab{display:flex;justify-content:flex-end;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--mute)}
+.elo .lab{display:flex;justify-content:flex-end;align-items:center;gap:6px;font-size:18px;font-weight:600;color:var(--mute)}
 .elo .lab .ic{width:20px;height:20px}
-.elo .num{font:400 clamp(56px,8vw,84px)/.9 VT323,'IBM Plex Mono',monospace}
+.elo .num{font:400 clamp(56px,8vw,84px)/.9 VT323,monospace}
 .elo .tick{display:flex;align-items:baseline;justify-content:flex-end;gap:8px}
-.elo .tk{font:400 22px/1 VT323,'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
+.elo .tk{font:400 22px/1 VT323,monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
 @media(max-width:600px){.elo .tick{justify-content:flex-start}}
-.elo .chg{font-weight:700;font-size:14px}.elo .up{color:var(--win)}.elo .dn{color:var(--loss)}
+.elo .chg{font-weight:700;font-size:18px}.elo .up{color:var(--win)}.elo .dn{color:var(--loss)}
 @media(max-width:600px){.who{flex-wrap:wrap}.elo{margin-left:0;width:100%;text-align:left}.elo .lab{justify-content:flex-start}}
-.who strong{font:700 clamp(22px,3vw,30px)/1.1 'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace}
+.who strong{font:400 clamp(30px,4vw,40px)/1 VT323,monospace}
 .who img{width:clamp(88px,12vw,120px);height:clamp(88px,12vw,120px);border-radius:2px;background:var(--sq);object-fit:cover}
 </style>
 <nav class="bar"><div class="wrap">
@@ -130,9 +130,9 @@ body.open #scrim{opacity:1;pointer-events:auto}body.open #side{transform:none;bo
 dialog{border:0;border-radius:2px;padding:0;width:min(420px,92vw);background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
 dialog::backdrop{background:rgba(0,2,8,.7)}
 dialog form{padding:26px;display:grid;gap:12px}
-dialog label{display:grid;gap:4px;font-weight:500;font-size:14px}
+dialog label{display:grid;gap:4px;font-weight:500;font-size:18px}
 .dtop{display:flex;justify-content:space-between;align-items:center}
-.x{background:none;border:0;font-size:26px;color:var(--mute);cursor:pointer;min-width:44px}
+.x{background:none;border:0;font-size:32px;color:var(--mute);cursor:pointer;min-width:44px}
 </style>
 <dialog id="dlg">
   <form id="af" novalidate>
@@ -152,15 +152,15 @@ dialog label{display:grid;gap:4px;font-weight:500;font-size:14px}
 .tabs button{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 16px;cursor:pointer}
 .tabs button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
 .rates{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:24px}
-.rate b{display:block;font:400 clamp(36px,4vw,46px)/1 VT323,'IBM Plex Mono',monospace}
+.rate b{display:block;font:400 clamp(36px,4vw,46px)/1 VT323,monospace}
 .rate span{display:block}
 .rh{display:flex!important;align-items:center;gap:8px;font-weight:600;color:var(--ink)}
 .ic{width:26px;height:26px;flex:none}
 .tabs .ic{width:20px;height:20px;vertical-align:-5px;margin-right:6px}
-.av{width:28px;height:28px;border-radius:2px;flex:none;display:inline-grid;place-items:center;background:var(--sq);color:#cfdcff;font-weight:700;font-size:13px;overflow:hidden;vertical-align:middle;margin-right:8px}
+.av{width:28px;height:28px;border-radius:2px;flex:none;display:inline-grid;place-items:center;background:var(--sq);color:#cfdcff;font-weight:700;font-size:17px;overflow:hidden;vertical-align:middle;margin-right:8px}
 .av img{width:100%;height:100%;object-fit:cover;display:block}
-.chip .av{width:22px;height:22px;margin:0 0 0 -6px;font-size:11px;border-radius:2px}
-.rec{display:flex!important;gap:10px;margin-top:6px;font-size:13px;font-weight:600}
+.chip .av{width:22px;height:22px;margin:0 0 0 -6px;font-size:15px;border-radius:2px}
+.rec{display:flex!important;gap:10px;margin-top:6px;font-size:17px;font-weight:600}
 .rec .w{color:var(--win)}.rec .l{color:var(--loss)}.rec .d{color:var(--draw)}
 .rate .wdl{height:8px;margin:6px 0 0}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px;margin-bottom:20px}
@@ -169,16 +169,16 @@ dialog label{display:grid;gap:4px;font-weight:500;font-size:14px}
 .tips li::before{content:"";position:absolute;left:0;top:6px;width:14px;height:14px;border-radius:2px;background:var(--gold)}
 .wdl{display:flex;height:14px;border-radius:2px;overflow:hidden;margin:8px 0 4px;background:var(--line)}
 .wdl i{display:block}
-.big{font:400 52px VT323,'IBM Plex Mono',monospace}
-table{width:100%;border-collapse:collapse;font-size:15px}
+.big{font:400 52px VT323,monospace}
+table{width:100%;border-collapse:collapse;font-size:19px}
 th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-weight:600;color:var(--mute);font-size:13px}
+th{font-weight:600;color:var(--mute);font-size:17px}
 td.n,th.n{text-align:right;white-space:nowrap}
 .res{display:inline-block;width:26px;text-align:center;border-radius:2px;font-weight:700;color:#fff}
 .W{background:var(--win)}.L{background:var(--loss)}.D{background:var(--draw)}
 a{color:#6f9bff}
 .bar2{height:10px;border-radius:2px;background:var(--loss)}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media(max-width:600px){table{font-size:17px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
 </style>
 <section id="out" class="band" hidden><div class="wrap">
   <div class="rates" id="rates"></div>
@@ -527,11 +527,11 @@ function drawChart(){
   const ticks=[];const step=Math.max(10,Math.ceil((hi-lo)/4/10)*10);for(let v=Math.ceil(lo/step)*step;v<=hi;v+=step)ticks.push(v);
   const line=pts.map((p,i)=>`${i?'L':'M'}${x(i).toFixed(1)},${y(p.rating).toFixed(1)}`).join('');
   const first=new Date(pts[0].end).toLocaleDateString(),last=new Date(pts[pts.length-1].end).toLocaleDateString();
-  svg.innerHTML=`${ticks.map(v=>`<line x1="${m.l}" x2="${Wd-m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${m.l-6}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${v}</text>`).join('')}
+  svg.innerHTML=`${ticks.map(v=>`<line x1="${m.l}" x2="${Wd-m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${m.l-6}" y="${y(v)+4}" text-anchor="end" font-size="16" fill="var(--mute)">${v}</text>`).join('')}
   <path d="${line}L${x(pts.length-1)},${m.t+ih}L${m.l},${m.t+ih}Z" fill="var(--green)" opacity=".18"/>
   <path class="ln" d="${line}" fill="none" stroke="var(--gold)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
   <g id="hov" style="display:none"><line id="hl" y1="${m.t}" y2="${m.t+ih}" stroke="#9db8ff" stroke-dasharray="3 4" opacity=".6"/><circle id="hc" r="7" fill="var(--bg)" stroke="#9db8ff" stroke-width="3"/></g>
-  <text x="${m.l}" y="${H-8}" font-size="12" fill="var(--mute)">${esc(first)}</text><text x="${Wd-m.r}" y="${H-8}" text-anchor="end" font-size="12" fill="var(--mute)">${esc(last)} · now ${esc(rs[rs.length-1])}</text>`;
+  <text x="${m.l}" y="${H-8}" font-size="16" fill="var(--mute)">${esc(first)}</text><text x="${Wd-m.r}" y="${H-8}" text-anchor="end" font-size="16" fill="var(--mute)">${esc(last)} · now ${esc(rs[rs.length-1])}</text>`;
   CH={pts,x,y,m,iw,Wd,H};
   const key=S.user+'|'+tc+'|'+cN+'|'+pts.length;
   if(key!==animKey){animKey=key;const ln=svg.querySelector('.ln');const L=ln.getTotalLength();ln.style.setProperty('--len',L);ln.classList.add('anim')}
