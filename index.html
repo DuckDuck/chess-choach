@@ -36,6 +36,20 @@ h2{font-size:28px;margin-bottom:14px;letter-spacing:-.01em}
 .chint{margin:6px 0 0}
 @keyframes drawln{from{stroke-dashoffset:var(--len)}to{stroke-dashoffset:0}}
 .ln.anim{stroke-dasharray:var(--len);animation:drawln .9s ease-out both}
+.coach{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:center;margin-bottom:20px;background:radial-gradient(circle at 120px 50%,rgba(61,116,245,.16),transparent 260px),var(--card)}
+.cube{width:clamp(150px,22vw,230px);aspect-ratio:1;position:relative}
+.cube canvas{position:absolute;inset:0;width:100%;height:100%}
+.clabel{display:flex;justify-content:space-between;gap:10px;color:#6f9bff;font-size:18px;margin-bottom:6px}
+.say{min-height:5.4em;font-size:23px;line-height:1.3;cursor:pointer;white-space:pre-wrap}
+.say b{color:#cfdcff;font-weight:400}
+.say::after{content:"█";color:#6f9bff;animation:blink 1s steps(1) infinite;margin-left:2px}
+@keyframes blink{50%{opacity:0}}
+.cact{min-height:0;margin:6px 0}
+.cact .btn{min-height:38px;font-size:19px}
+.asks{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.asks button{background:var(--bg);border:1px solid var(--line);color:var(--ink);padding:0 12px;min-height:38px;font-size:19px;cursor:pointer;border-radius:2px}
+.asks button:hover,.asks button:focus-visible{border-color:var(--gold);color:#fff}
+@media(max-width:640px){.coach{grid-template-columns:minmax(0,1fr)}.cube{margin:0 auto;width:170px}}
 .notesH{font-size:24px;margin:22px 0 12px;padding-top:18px;border-top:1px solid var(--line)}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
 .scroll{overflow-x:auto}
 button,input,select{font:inherit;font-size:20px;min-height:44px;border-radius:2px}
@@ -191,11 +205,19 @@ a{color:#6f9bff}
         <option value="1">Last month</option><option value="3" selected>Last 3 months</option><option value="6">Last 6 months</option><option value="12">Last 12 months</option>
       </select>
   </div>
+  <section class="card coach" id="coach" aria-label="AI coach">
+    <div class="cube"><canvas id="tess" aria-hidden="true"></canvas></div>
+    <div class="ctext">
+      <div class="clabel"><span>COACH.EXE</span><span class="mute" id="cmeta"></span></div>
+      <div class="say" id="say" aria-live="polite" title="Click to skip"></div>
+      <div class="cact" id="cact"></div>
+      <div class="asks" id="asks"><button data-q="tip">&gt; Next insight</button><button data-q="plan">&gt; What should I practice?</button><button data-q="why">&gt; Why do I lose?</button><button data-q="best">&gt; What am I good at?</button></div>
+    </div>
+  </section>
   <div class="top2">
     <section class="card"><div class="chead"><h2 id="chartT">Rating over these games</h2><div class="seg" id="cnum" role="group" aria-label="How many games"><button data-n="20">Last 20</button><button data-n="50">Last 50</button><button data-n="0" aria-pressed="true">All</button></div></div>
       <div class="fig big" id="fig"><svg id="chart" role="img" aria-label="Rating chart. Hover or use arrow keys to see each game." tabindex="0"></svg><div class="ctip" id="ctip" hidden></div></div>
-      <p class="small mute chint">Hover or tap a point for details · click to review the game with Stockfish</p>
-      <h3 class="notesH">Coach notes</h3><ul class="tips" id="tips"></ul></section>
+      <p class="small mute chint">Hover or tap a point for details · click to review the game with Stockfish</p></section>
   </div>
   <div class="grid2">
     <section class="card"><h2>Your openings</h2><p class="mute small">Score = wins + half the draws. Openings with 3 or more games.</p><div class="scroll"><table class="stack" id="open"></table></div></section>
@@ -474,21 +496,7 @@ function render(){
   const lr=Object.entries(lc).sort((a,b)=>b[1]-a[1]);
   $('#lose').innerHTML=lr.length?lr.map(([k,n])=>`<div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between"><span>${esc(CAUSE[k]||k)}</span><span class="mute">${n} · ${pct(n,L)}%</span></div><div class="bar2" style="width:${pct(n,L)}%"></div></div>`).join(''):'<p class="mute">No losses in this set. Nice.</p>';
 
-  const tips=[];
-  const to=lc.timeout||0;
-  if(L>=4&&to/L>=.25)tips.push(`<b>${pct(to,L)}% of your losses are on time.</b> Spend less time on early moves, and when you're low on the clock, play safe moves fast.`);
-  const weak=op.filter(o=>o.n>=4&&o.s<42).sort((a,b)=>a.s-b.s)[0];
-  if(weak)tips.push(`<b>The ${esc(weak.fam)} as ${weak.col==='white'?'White':'Black'}</b> is your weakest opening (${weak.s}% over ${weak.n} games). Review those games or switch to something simpler.`);
-  const strong=op.filter(o=>o.n>=4&&o.s>=58).sort((a,b)=>b.s-a.s)[0];
-  if(strong)tips.push(`<b>The ${esc(strong.fam)} as ${strong.col==='white'?'White':'Black'}</b> works well for you (${strong.s}% over ${strong.n} games). Keep steering toward it.`);
-  if(wh.n>=5&&bl.n>=5&&Math.abs(wh.s-bl.s)>=12){const w=wh.s<bl.s?'White':'Black';tips.push(`<b>You score ${Math.abs(wh.s-bl.s)} points worse as ${w}.</b> Firm up your ${w==='White'?'first-move repertoire':'replies to 1.e4 and 1.d4'}.`)}
-  const mate=lc.checkmated||0;if(L>=5&&mate/L>=.35)tips.push(`<b>${pct(mate,L)}% of your losses end in checkmate.</b> Before each move, check your opponent's checks, captures and threats. Daily puzzles help a lot.`);
-  let run=0;for(const g of G){if(g.out==='L')run++;else break}
-  if(run>=3)tips.push(`<b>You've lost your last ${run} in a row.</b> Take a break or do some puzzles before your next game. Tilt is real.`);
-  if(acc&&acc<70)tips.push(`<b>Your average accuracy is ${acc}%.</b> Run Game Review on your losses and look for the first big mistake in each one.`);
-  if(!tips.length)tips.push('No big weak spots show up in this set. Try a longer date range or a single time control for sharper notes.');
-  const lastL=G.find(g=>g.out==='L'&&g.pgn);if(lastL)tips.push(`<b>Review your last loss with Stockfish.</b> See exactly where it went wrong vs ${esc(lastL.opp)}. <button class="link rvb" data-u="${esc(lastL.url)}">Open review →</button>`);
-  $('#tips').innerHTML=tips.map(t=>`<li>${t}</li>`).join('');
+  Coach.set(buildInsights(G,{L,W,D,lc,op,wh,bl,acc,accs}));
 
   $('#games').innerHTML=`<thead><tr><th>Result</th><th>Opponent</th><th>Opening</th><th>Type</th><th class="n">Date</th><th></th></tr></thead><tbody>${G.slice(0,25).map(g=>`<tr><td><span class="res ${g.out}">${g.out}</span> <span class="small mute">${esc(why(g))}</span></td><td>${av(g.opp)}<a href="${esc(g.url)}">${esc(g.opp)}</a> <span class="mute">(${esc(g.oppR)})</span></td><td>${esc(g.name)}</td><td>${ICON[g.tc]?ICON[g.tc].replace('class="ic"','class="ic" style="width:18px;height:18px;vertical-align:-4px;margin-right:4px"'):''}${esc(TC[g.tc]||g.tc)} · ${g.color==='white'?'White':'Black'}</td><td class="n">${new Date(g.end).toLocaleDateString()}</td><td class="n"><button class="btn ghost rvb" data-u="${esc(g.url)}">Review</button></td></tr>`).join('')}</tbody>`;
 
@@ -511,6 +519,124 @@ function renderElo(){
   box.hidden=false;
   const cls=ch>0?'up':ch<0?'dn':'';
   box.innerHTML=`<div class="tick" title="${ch>0?'+':''}${ch} over the ${esc(range)}"><span class="num ${cls}">${esc(now)}</span>${ch?`<span class="tk ${cls}">${ch>0?'▲':'▼'} ${Math.abs(ch)}</span>`:''}</div><div class="small mute">Elo</div>`;
+}
+/* ===== AI COACH (built-in, rule-based) + 4D tesseract ===== */
+const wpc=cp=>50+50*(2/(1+Math.exp(-0.00368208*cp))-1);
+const evW=e=>e.mate!=null?(e.mate>0?100:e.mate<0?0:(e.over==='w'?100:e.over==='b'?0:50)):wpc(Math.max(-2000,Math.min(2000,e.cp||0)));
+const fullMoves=g=>{let m=0;(g.pgn||'').replace(/(\d+)\.\s/g,(_,n)=>{m=Math.max(m,+n)});return m};
+function reviewStats(G){
+  const out={games:0,bl:0,mi:0,phase:{o:0,m:0,e:0}};let keys=[];try{keys=Object.keys(localStorage).filter(k=>k.startsWith('cc_rev2_'))}catch(_){}
+  for(const g of G){const k=keys.find(x=>x.startsWith('cc_rev2_'+g.url+'_'));if(!k)continue;let d;try{d=JSON.parse(localStorage.getItem(k))}catch(_){continue}
+    if(!d||!d.ev)continue;out.games++;const mine=g.color==='white'?0:1;
+    for(let i=0;i+1<d.ev.length;i++){if(i%2!==mine||!d.ev[i]||!d.ev[i+1])continue;
+      const a=evW(d.ev[i]),b=evW(d.ev[i+1]);const loss=mine===0?a-b:b-a;const mv=Math.floor(i/2)+1;
+      if(loss>=15){out.bl++;out.phase[mv<=12?'o':mv<=30?'m':'e']++}else if(loss>=10)out.mi++}}
+  return out;
+}
+function buildInsights(G,x){
+  const I=[],n=G.length;if(!n)return [{h:'No games yet.',b:'Play a few games on Chess.com and I will start finding patterns.'}];
+  const {L,W,lc,op,wh,bl,acc}=x;const sc=gs=>gs.length?Math.round(100*gs.reduce((s,g)=>s+(g.out==='W'?1:g.out==='D'?.5:0),0)/gs.length):0;
+  const C=pct;
+  // streak / tilt
+  let run=0;for(const g of G){if(g.out==='L')run++;else break}
+  let wrun=0;for(const g of G){if(g.out==='W')wrun++;else break}
+  if(run>=3)I.push({k:'tilt',h:`You've lost ${run} in a row.`,b:'That is usually tilt, not skill. Take a 10 minute break or do a few puzzles before your next game.'});
+  if(wrun>=3)I.push({k:'hot',h:`You're on a ${wrun}-game win streak.`,b:'Whatever you are doing right now is working. Keep the same openings and time control while you are hot.'});
+  // rating trend
+  const tcN={};for(const g of G)if(g.rated)tcN[g.tc]=(tcN[g.tc]||0)+1;const mtc=Object.keys(tcN).sort((a,b)=>tcN[b]-tcN[a])[0];
+  const rp=G.filter(g=>g.tc===mtc&&g.rated).slice(0,20);
+  if(rp.length>=8){const d=rp[0].rating-rp[rp.length-1].rating;I.push({k:'trend',h:`${TC[mtc]||mtc}: ${d>=0?'+':''}${d} over your last ${rp.length} games.`,b:d>15?'You are climbing. Your recent changes are paying off.':d<-15?'You are sliding a bit. Slow down, and review the losses below before playing more.':'You are holding steady. To break through, fix the one weakness I flag next.'})}
+  // time losses
+  const to=lc.timeout||0;if(L>=4&&to/L>=.2)I.push({k:'time',h:`${C(to,L)}% of your losses are on time.`,b:'You are spending too long early. Play your opening moves quickly and save your clock for the hard middlegame moments.'});
+  // checkmates
+  const mate=lc.checkmated||0;if(L>=5&&mate/L>=.3)I.push({k:'mate',h:`${C(mate,L)}% of your losses end in checkmate.`,b:'Before every move, ask: what checks, captures and threats does my opponent have? That one habit saves a lot of games.'});
+  // fast losses
+  const short=G.filter(g=>g.out==='L'&&fullMoves(g)&&fullMoves(g)<=20).length;
+  if(L>=5&&short/L>=.3)I.push({k:'fast',h:`${C(short,L)}% of your losses are over in 20 moves or less.`,b:'Games are being decided in the opening. Learn the first 6 to 8 moves of one opening for White and one for Black.'});
+  // openings
+  const weak=op.filter(o=>o.n>=4&&o.s<42).sort((a,b)=>a.s-b.s)[0];
+  if(weak)I.push({k:'open',h:`The ${weak.fam} as ${weak.col==='white'?'White':'Black'} is your weakest opening.`,b:`You score ${weak.s}% over ${weak.n} games with it. Review two of those losses, or switch to something simpler.`});
+  const strong=op.filter(o=>o.n>=4&&o.s>=58).sort((a,b)=>b.s-a.s)[0];
+  if(strong)I.push({k:'strong',h:`The ${strong.fam} as ${strong.col==='white'?'White':'Black'} is your weapon.`,b:`You score ${strong.s}% over ${strong.n} games. Steer toward it whenever you can.`});
+  // colors
+  if(wh.n>=5&&bl.n>=5&&Math.abs(wh.s-bl.s)>=10){const w=wh.s<bl.s?'White':'Black';I.push({k:'color',h:`You score ${Math.abs(wh.s-bl.s)} points worse as ${w}.`,b:w==='White'?'Pick one first move (1.e4 or 1.d4) and learn its main ideas.':'Prepare one solid reply to 1.e4 and one to 1.d4.'})}
+  // opponent strength
+  const up=G.filter(g=>g.oppR-g.rating>=50),dn=G.filter(g=>g.rating-g.oppR>=50);
+  if(up.length>=5)I.push({k:'up',h:`Against stronger players you score ${sc(up)}%.`,b:sc(up)>=45?'You punch above your weight. Do not be scared of higher ratings.':'Stronger players are beating you. Play solid, avoid early attacks, and wait for them to make mistakes.'});
+  if(dn.length>=5&&sc(dn)<60)I.push({k:'down',h:`Against weaker players you only score ${sc(dn)}%.`,b:'You are dropping points you should win. Take the free material and trade down when you are ahead.'});
+  // time of day
+  const slot=h=>h<5||h>=22?'late night':h<12?'morning':h<17?'afternoon':'evening';const byS={};
+  for(const g of G){const k=slot(new Date(g.end).getHours());(byS[k]=byS[k]||[]).push(g)}
+  const sl=Object.entries(byS).filter(([,v])=>v.length>=5).map(([k,v])=>({k,s:sc(v),n:v.length})).sort((a,b)=>b.s-a.s);
+  if(sl.length>=2&&sl[0].s-sl[sl.length-1].s>=12)I.push({k:'clock',h:`You play best in the ${sl[0].k} (${sl[0].s}%).`,b:`In the ${sl[sl.length-1].k} you only score ${sl[sl.length-1].s}%. Schedule your rated games when you are sharpest.`});
+  // time control
+  const byT=Object.keys(tcN).map(k=>({k,s:sc(G.filter(g=>g.tc===k)),n:G.filter(g=>g.tc===k).length})).filter(t=>t.n>=5).sort((a,b)=>b.s-a.s);
+  if(byT.length>=2&&byT[0].s-byT[byT.length-1].s>=10)I.push({k:'tc',h:`${TC[byT[0].k]} is your best format (${byT[0].s}%).`,b:`You score ${byT[byT.length-1].s}% in ${TC[byT[byT.length-1].k]}. Faster games hide your strengths; play more ${TC[byT[0].k]}.`});
+  // accuracy
+  if(acc)I.push({k:'acc',h:`Your average accuracy is ${acc}%.`,b:acc<70?'Most points are lost to one or two big mistakes per game. Find them with Stockfish review.':'That is solid. Small improvements in the middlegame will turn draws into wins.'});
+  // stockfish
+  const rs=reviewStats(G);
+  if(rs.games>=1){const per=(rs.bl/rs.games).toFixed(1);const ph=Object.entries(rs.phase).sort((a,b)=>b[1]-a[1])[0];const nm={o:'the opening (moves 1-12)',m:'the middlegame (moves 13-30)',e:'the endgame (after move 30)'}[ph[0]];
+    I.push({k:'sf',h:`Stockfish: ${per} blunders per game in your ${rs.games} reviewed game${rs.games>1?'s':''}.`,b:rs.bl?`Most of them happen in ${nm}. That is where to focus your practice.`:'Clean play. Keep reviewing games so I can keep watching.'})}
+  else{const lg=G.find(g=>g.out==='L'&&g.pgn);if(lg)I.push({k:'sf0',h:'I need Stockfish data.',b:`Review a few games and I will find where your blunders happen. Start with your loss to ${lg.opp}.`,act:{label:'Review it',url:lg.url}})}
+  const lastL=G.find(g=>g.out==='L'&&g.pgn);if(lastL&&rs.games>=1)I.push({k:'last',h:`Your last loss was against ${lastL.opp}.`,b:'Walk through it with Stockfish and find the first big mistake.',act:{label:'Review it',url:lastL.url}});
+  if(I.length<2)I.push({k:'ok',h:'No big weak spots right now.',b:'Try a longer date range or a single time control and I will dig deeper.'});
+  // order: most urgent first
+  const pri=['tilt','fast','time','mate','open','color','down','sf','sf0','trend','up','clock','tc','acc','strong','hot','last','ok'];
+  return I.sort((a,b)=>pri.indexOf(a.k)-pri.indexOf(b.k));
+}
+const Coach={ins:[],i:0,typing:null,full:'',talk:0,
+  set(ins){const first=!this.ins.length||this.user!==S.user;this.ins=ins;this.user=S.user;this.ctx=arguments;
+    $('#cmeta').textContent=`${S.games.length} games scanned`;if(first){this.i=0;this.say(`Hi ${S.user}. I studied your ${S.games.length} games.\n`,ins[0])}},
+  say(pre,ins){const txt=pre+(ins?ins.h+(ins.b?'\n'+ins.b:''):'');this.full=txt;this.act=ins&&ins.act;clearInterval(this.typing);const el=$('#say');$('#cact').innerHTML='';let k=0;this.talk=1;
+    const fin=()=>{clearInterval(this.typing);this.typing=null;el.textContent=txt;this.talk=0;if(this.act)$('#cact').innerHTML=`<button class="btn" data-rv="${esc(this.act.url)}">${esc(this.act.label)} →</button>`};
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return fin();
+    this.typing=setInterval(()=>{k+=2;el.textContent=txt.slice(0,k);if(k>=txt.length)fin()},22);this.fin=fin},
+  ask(q){const I=this.ins;if(!I.length)return;
+    if(q==='tip'){this.i=(this.i+1)%I.length;return this.say(`Insight ${this.i+1} of ${I.length}:\n`,I[this.i])}
+    if(q==='plan'){const w=I.find(x=>['tilt','fast','time','mate','open','color','down','sf'].includes(x.k));
+      const plans={tilt:'1. Stop after 2 losses in a row.\n2. Do 10 puzzles before you play again.\n3. Play one slower game to reset.',
+        fast:'1. Pick one opening for White and one for Black.\n2. Learn the first 8 moves and the plan behind them.\n3. Review every loss shorter than 20 moves.',
+        time:'1. Play your first 8 moves in under a minute.\n2. When under 30 seconds, only play safe moves.\n3. Try a slower time control for a week.',
+        mate:'1. Before each move, check every enemy check, capture and threat.\n2. Do 10 mate-in-2 puzzles a day.\n3. Keep a defender near your king.',
+        open:'1. Review your losses in that opening with Stockfish.\n2. Learn the main line 6 moves deep.\n3. Or switch to a simpler system.',
+        color:'1. Fix your weaker color first.\n2. Learn one setup and stick with it for 20 games.\n3. Review those games with Stockfish.',
+        down:'1. When ahead in material, trade pieces.\n2. Do not rush; weaker players blunder if you wait.\n3. Check for tricks before grabbing material.',
+        sf:'1. Review every loss with Stockfish.\n2. Write down the first blunder in each game.\n3. Practice puzzles from that game phase.'};
+      return this.say('Your practice plan:\n',w?{h:w.h,b:plans[w.k]}:{h:'You have no big weakness right now.',b:'1. Keep reviewing losses.\n2. Do daily puzzles.\n3. Play slightly longer games to go deeper.'})}
+    if(q==='why'){const L=S.games.filter(g=>g.out==='L');if(!L.length)return this.say('',{h:'You have no losses here.',b:'Nothing to explain. Nice!'});
+      const c={};for(const g of L)c[g.cause]=(c[g.cause]||0)+1;const top=Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,v])=>`${CAUSE[k]||k}: ${pct(v,L.length)}%`).join('\n');
+      const w=I.find(x=>['fast','time','mate','open','color','down'].includes(x.k));
+      return this.say('How your losses end:\n',{h:top,b:w?'Biggest reason: '+w.h:'No single cause stands out.'})}
+    if(q==='best'){const g=I.filter(x=>['strong','hot','up','clock','tc'].includes(x.k));if(!g.length)return this.say('',{h:'Your strengths are still hiding.',b:'Play a few more games and I will find them.'});
+      return this.say('Your strengths:\n',{h:g.map(x=>x.h).join('\n'),b:''})}
+  }
+};
+$('#asks').addEventListener('click',e=>{const b=e.target.closest('button');if(b)Coach.ask(b.dataset.q)});
+$('#say').addEventListener('click',()=>{if(Coach.typing)Coach.fin()});
+$('#cact').addEventListener('click',e=>{const b=e.target.closest('[data-rv]');if(b){const g=S.games.find(x=>x.url===b.dataset.rv);if(g)reviewGame(g)}});
+/* tesseract: 16 vertices of a 4D hypercube, rotated in XW / YW / ZW planes, projected 4D→3D→2D */
+{
+  const cv=$('#tess'),cx=cv.getContext('2d');const V=[];for(let i=0;i<16;i++)V.push([i&1?1:-1,i&2?1:-1,i&4?1:-1,i&8?1:-1]);
+  const E=[];for(let i=0;i<16;i++)for(const b of [1,2,4,8]){const j=i^b;if(j>i)E.push([i,j])}
+  let vis=true,t0=performance.now(),ang=0,glow=0,last=t0;const slow=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  new IntersectionObserver(es=>{vis=es[0].isIntersecting}).observe(cv);
+  const rot=(p,a,b,th)=>{const c=Math.cos(th),s=Math.sin(th),x=p[a],y=p[b];p[a]=x*c-y*s;p[b]=x*s+y*c};
+  const frame=now=>{requestAnimationFrame(frame);if(!vis||document.hidden){last=now;return}
+    const dt=Math.min(50,now-last);last=now;const sp=(slow?.15:1)*(Coach.talk?2.6:1);ang+=dt*.00055*sp;glow+=((Coach.talk?1:0)-glow)*.08;
+    const r=cv.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1),W=Math.round(r.width*dpr),H=Math.round(r.height*dpr);
+    if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
+    cx.clearRect(0,0,W,H);const sc=Math.min(W,H)*.27;
+    const P=V.map(v0=>{const p=v0.slice();rot(p,0,3,ang);rot(p,1,3,ang*.71);rot(p,2,3,ang*.43);rot(p,0,1,ang*.3);
+      const k=1/(2.6-p[3]);const q=[p[0]*k,p[1]*k,p[2]*k];rot(q,0,2,ang*.5);rot(q,1,2,.45);const k2=1/(3.2-q[2]);
+      return {x:W/2+q[0]*sc*k2*4.2,y:H/2+q[1]*sc*k2*4.2,w:p[3],z:q[2]}});
+    cx.lineCap='round';
+    for(const [a,b] of E){const A=P[a],B=P[b],d=(A.w+B.w+2)/4;
+      cx.strokeStyle=`rgba(${Math.round(90+80*d)},${Math.round(140+70*d)},255,${.35+.55*d})`;cx.lineWidth=(1.2+1.6*d)*dpr;
+      cx.shadowColor='#3d74f5';cx.shadowBlur=(6+14*glow)*dpr;cx.beginPath();cx.moveTo(A.x,A.y);cx.lineTo(B.x,B.y);cx.stroke()}
+    cx.shadowBlur=0;for(const p of P){const d=(p.w+1)/2,s=(2+2.5*d+2*glow)*dpr;cx.fillStyle=`rgba(207,220,255,${.5+.5*d})`;cx.fillRect(p.x-s/2,p.y-s/2,s,s)}
+  };
+  requestAnimationFrame(frame);
 }
 function reviewGame(g){if(g&&window.Lab)Lab.reviewGame(g)}
 const svg=$('#chart'),tip=$('#ctip');
