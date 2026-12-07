@@ -66,6 +66,17 @@ const css=`
 .lab-hint{font-size:16px;color:var(--mute)}
 .lv{display:flex;flex-wrap:wrap;gap:6px}
 .lv button{min-width:44px}
+.glist{display:grid;gap:4px;max-height:52vh;overflow:auto}
+.grow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;text-align:left;width:100%;background:var(--bg);border:1px solid var(--line);color:var(--ink);padding:8px 10px;border-radius:2px;cursor:pointer;font:inherit;font-size:19px;min-height:0}
+.grow:hover,.grow:focus-visible{border-color:var(--gold)}
+.grow .o{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grow .m{grid-column:2/4;color:var(--mute);font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rt{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:2px;color:#fff;font-size:18px}
+.rt.W{background:#3d9a5a}.rt.L{background:#d84a3a}.rt.D{background:#6b7486}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-height:36px;padding:0 10px;font-size:18px}
+.lastg{width:100%;text-align:left;padding:12px 14px;min-height:0}
+.lsearch{display:flex;gap:8px}.lsearch input{flex:1;min-width:0}
 .lv button[aria-pressed=true],#plCol button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
 `;
 const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
@@ -196,7 +207,7 @@ function shell(){
   board=Board($('#bd',root),{interactive:()=>mode==='analyze'||(mode==='play'&&P.live&&P.game.turn()===P.me),onMove:m=>mode==='analyze'?A.move(m):P.move(m)});
   $('#labX',root).onclick=close;
   $('#labTabs',root).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const m=b.dataset.m;
-    if(m==='review'){if(R.data)openReview(R.data);else sideMsg('Pick a game to review: click a point on your rating chart or the Review button next to any recent game.')}
+    if(m==='review'){if(R.data)openReview(R.data);else openPicker()}
     else if(m==='analyze')openAnalyze(A.game?A.game.fen():START);else openPlay()});
   document.addEventListener('keydown',e=>{if(root.hidden)return;
     if(e.key==='Escape')close();
@@ -219,13 +230,14 @@ async function openReview(data){
   R.me=data.color==='black'?'b':'w';board.flip=R.me==='b';
   const key='cc_rev2_'+(data.url||'')+'_'+R.moves.length;const cached=data.url?ls.get(key,null):null;
   R.ev=cached?cached.ev:[];R.best=cached?cached.best:[];R.cls=[];R.i=R.moves.length;
-  $('#labSide',root).innerHTML=`<div class="panel"><h3>Game review</h3>
+  $('#labSide',root).innerHTML=`<div class="panel"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><h3 style="margin:0">Game review</h3><button class="btn ghost" id="rvPick" style="min-height:36px">☰ Pick another game</button></div>
       <div>${esc(data.title||'')}</div>
       <div class="lab-hint">${esc(data.sub||'')}</div>
       <div id="rvProg"><div class="lab-hint" id="rvPt" style="margin-top:8px"></div><div class="prog"><i id="rvBar"></i></div></div></div>
     <div class="panel" id="rvSum"></div>
     <div class="panel"><div id="rvNow"></div><div class="ctl" style="margin-top:10px"><button class="btn ghost" id="rvF">⏮</button><button class="btn ghost" id="rvP">◀ Prev</button><button class="btn ghost" id="rvN">Next ▶</button><button class="btn ghost" id="rvL">⏭</button><button class="btn ghost" id="rvA">Analyze from here</button>${data.url?`<a class="btn ghost" style="display:inline-grid;place-items:center;text-decoration:none" href="${esc(data.url)}" target="_blank" rel="noopener">Chess.com ↗</a>`:''}</div></div>
     <div class="panel"><h3>Moves</h3><div class="mlist" id="rvList"></div></div>`;
+  $('#rvPick',root).onclick=()=>openPicker();
   $('#rvF',root).onclick=()=>R.go(0);$('#rvP',root).onclick=()=>R.go(R.i-1);$('#rvN',root).onclick=()=>R.go(R.i+1);$('#rvL',root).onclick=()=>R.go(R.moves.length);
   $('#rvA',root).onclick=()=>openAnalyze(R.pos[R.i],board.flip);
   $('#rvList',root).addEventListener('click',e=>{const b=e.target.closest('.mv');if(b)R.go(+b.dataset.i)});
@@ -351,5 +363,61 @@ async function openPlay(){
   P.upd();
 }
 
-window.Lab={review:d=>openReview(d).catch(()=>{}),analyze:f=>openAnalyze(f).catch(()=>{}),play:()=>openPlay().catch(()=>{}),close};
+/* ---------- GAME PICKER ---------- */
+const DRAWS=new Set(['agreed','repetition','stalemate','insufficient','50move','timevsinsufficient']);
+const LOSEC={checkmated:'checkmated',resigned:'resigned',timeout:'lost on time',abandoned:'abandoned'};
+const WINC={checkmated:'by checkmate',resigned:'opponent resigned',timeout:'on time',abandoned:'opponent left',timevsinsufficient:'on time'};
+const TCN={rapid:'Rapid',blitz:'Blitz',bullet:'Bullet',daily:'Daily'};
+const Pk={mine:[],user:'',view:null,cache:{}};
+function opName(eco){const seg=decodeURIComponent((eco||'').split('/').pop()||'');const w=[];for(const x of seg.split('-')){if(/^\d/.test(x))break;w.push(x)}return w.join(' ')||'Unknown opening'}
+function normG(g,u){
+  const me=g.white.username.toLowerCase()===u?'white':'black',mine=g[me],opp=g[me==='white'?'black':'white'];
+  const out=mine.result==='win'?'W':DRAWS.has(mine.result)?'D':'L';
+  return {pgn:g.pgn||'',url:g.url,color:me,me:mine.username,rating:mine.rating,opp:opp.username,oppR:opp.rating,out,tc:g.time_class,end:g.end_time*1000,cause:out==='L'?mine.result:opp.result,name:opName(g.eco)};
+}
+const howTxt=g=>g.out==='D'?'Draw':g.out==='W'?'Win '+(WINC[g.cause]||''):'Loss, '+(LOSEC[g.cause]||g.cause);
+function reviewGame(g){openReview({pgn:g.pgn,url:g.url,color:g.color,title:`${g.me} (${g.rating}) vs ${g.opp} (${g.oppR})`,
+  sub:`${new Date(g.end).toLocaleDateString()} · ${TCN[g.tc]||g.tc} · ${howTxt(g)} · ${g.name}`}).catch(()=>{})}
+const row=(g,i)=>`<button class="grow" data-i="${i}"><span class="rt ${g.out}">${g.out}</span><span class="o">vs <b>${esc(g.opp)}</b> <span class="lab-hint">(${esc(g.oppR)})</span></span><span class="lab-hint">${esc(new Date(g.end).toLocaleDateString(undefined,{month:'short',day:'numeric'}))}</span><span class="m">${esc(TCN[g.tc]||g.tc)} · ${esc(g.color==='white'?'White':'Black')} · ${esc(howTxt(g))} · ${esc(g.name)}</span></button>`;
+async function fetchGames(u){
+  u=u.trim().toLowerCase();if(Pk.cache[u])return Pk.cache[u];
+  const r=await fetch('https://api.chess.com/pub/player/'+encodeURIComponent(u)+'/games/archives');
+  if(r.status===404)throw new Error('No Chess.com player named "'+u+'".');
+  if(!r.ok)throw new Error('Chess.com returned an error ('+r.status+'). Try again in a minute.');
+  const arch=((await r.json()).archives||[]).slice(-2).reverse();let games=[];
+  for(const a of arch){const m=await fetch(a).then(x=>x.ok?x.json():{games:[]}).catch(()=>({games:[]}));games=games.concat((m.games||[]).filter(g=>g.rules==='chess'&&g.pgn))}
+  const list=games.map(g=>normG(g,u)).sort((a,b)=>b.end-a.end).slice(0,50);Pk.cache[u]=list;return list;
+}
+async function openPicker(view){
+  await open();setMode('review');
+  if(view!==undefined)Pk.view=view;
+  board.flip=false;board.set(new Chess(),null,[]);setBar($('#evb',root),null,false);
+  const mine=Pk.mine,v=Pk.view;
+  const opps=[];const seen=new Set();for(const g of mine){const k=g.opp.toLowerCase();if(!seen.has(k)){seen.add(k);opps.push(g.opp)}if(opps.length>=16)break}
+  const side=$('#labSide',root);
+  if(v){
+    side.innerHTML=`<div class="panel"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h3 style="margin:0">Games of ${esc(v)}</h3><button class="btn ghost" id="pkBack" style="min-height:36px">← Back</button></div>
+      <div class="lab-hint" id="pkSt" style="margin:6px 0 10px">Loading their recent games from Chess.com…</div><div class="glist" id="pkL"></div></div>`;
+    $('#pkBack',root).onclick=()=>openPicker(null);
+    try{const list=await fetchGames(v);if(mode!=='review'||Pk.view!==v)return;
+      $('#pkSt',root).textContent=list.length?`${list.length} recent games. Click one to review it with Stockfish.`:'No standard chess games in the last two months.';
+      $('#pkL',root).innerHTML=list.map(row).join('');
+      $('#pkL',root).onclick=e=>{const b=e.target.closest('.grow');if(b)reviewGame(list[+b.dataset.i])};
+    }catch(e){$('#pkSt',root).textContent=e.message}
+    return;
+  }
+  const last=mine[0];
+  side.innerHTML=`<div class="panel"><h3>Pick a game to review</h3>
+      ${last?`<button class="btn lastg" id="pkLast"><div style="font-size:16px;opacity:.85">Last game</div><div style="font-size:22px">${last.out==='W'?'Win':last.out==='D'?'Draw':'Loss'} vs ${esc(last.opp)} (${esc(last.oppR)})</div><div style="font-size:16px;opacity:.85">${esc(TCN[last.tc]||last.tc)} · ${esc(new Date(last.end).toLocaleDateString())} · ${esc(last.name)}</div></button>`:'<div class="lab-hint">Link your Chess.com account to see your games here.</div>'}
+    </div>
+    <div class="panel"><h3>Look up a player</h3><form class="lsearch" id="pkF"><input id="pkU" class="fen" placeholder="Any Chess.com username" aria-label="Chess.com username" spellcheck="false" autocomplete="off"><button class="btn">Search</button></form>
+      ${opps.length?`<div class="lab-hint" style="margin:12px 0 6px">Past opponents</div><div class="chips" id="pkO">${opps.map(o=>`<button class="btn ghost" data-u="${esc(o)}">${esc(o)}</button>`).join('')}</div>`:''}</div>
+    ${mine.length?`<div class="panel"><h3>Your recent games</h3><div class="glist" id="pkL">${mine.slice(0,40).map(row).join('')}</div></div>`:''}`;
+  if(last)$('#pkLast',root).onclick=()=>reviewGame(last);
+  const L=$('#pkL',root);if(L)L.onclick=e=>{const b=e.target.closest('.grow');if(b)reviewGame(mine[+b.dataset.i])};
+  const O=$('#pkO',root);if(O)O.onclick=e=>{const b=e.target.closest('button');if(b)openPicker(b.dataset.u)};
+  $('#pkF',root).onsubmit=e=>{e.preventDefault();const u=$('#pkU',root).value.trim();if(u)openPicker(u)};
+}
+
+window.Lab={setGames:(g,u)=>{Pk.mine=(g||[]).filter(x=>x.pgn);Pk.user=u||''},reviewGame,pick:()=>openPicker(null).catch(()=>{}),review:d=>openReview(d).catch(()=>{}),analyze:f=>openAnalyze(f).catch(()=>{}),play:()=>openPlay().catch(()=>{}),close};
 })();

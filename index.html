@@ -206,7 +206,7 @@ a{color:#6f9bff}
 
 <footer class="band mute small"><div class="wrap">Data from the <a href="https://www.chess.com/news/view/published-data-api">Chess.com Published-Data API</a>. Recent games can take a few minutes to appear there.</div></footer>
 
-<script src="lab.js?v=4"></script>
+<script src="lab.js?v=5"></script>
 <script>
 {
 /* ===== ACCOUNTS =====
@@ -267,7 +267,7 @@ function renderAcct(){
   const box=$('#acctBox');
   if(me){
     const nm=me.chess||me.email;
-    box.innerHTML=`<button class="btn ghost" id="labA">♟ Analysis board</button><button class="btn ghost" id="labP">⚔ Play Stockfish</button><button class="me" id="openSide" aria-label="Open account menu">${av(nm)}<span>${esc(me.chess||'Account')}</span></button>`;
+    box.innerHTML=`<button class="btn ghost" id="labR">☰ Review games</button><button class="btn ghost" id="labA">♟ Analysis board</button><button class="btn ghost" id="labP">⚔ Play Stockfish</button><button class="me" id="openSide" aria-label="Open account menu">${av(nm)}<span>${esc(me.chess||'Account')}</span></button>`;
     $('#sprof').innerHTML=`${av(nm)}<div><strong>${esc(me.chess||'No Chess.com account linked')}</strong><br><span class="small mute">${esc(me.email)}</span></div>`;
     $('#chg').textContent=me.chess?'Change Chess.com username':'Link Chess.com username';
   }else{
@@ -453,6 +453,7 @@ const pct=(n,d)=>d?Math.round(100*n/d):0;
 const score=gs=>gs.length?Math.round(100*gs.reduce((s,g)=>s+(g.out==='W'?1:g.out==='D'?.5:0),0)/gs.length):0;
 
 function render(){
+  if(window.Lab)Lab.setGames(S.games,S.user);
   for(const b of document.querySelectorAll('#tabs button'))b.setAttribute('aria-pressed',b.dataset.tc===S.tc);
   const G=S.tc==='all'?S.games:S.games.filter(g=>g.tc===S.tc);
   const c=k=>G.filter(g=>g.out===k).length,W=c('W'),D=c('D'),L=c('L');
@@ -511,8 +512,7 @@ function renderElo(){
   const cls=ch>0?'up':ch<0?'dn':'';
   box.innerHTML=`<div class="tick" title="${ch>0?'+':''}${ch} over the ${esc(range)}"><span class="num ${cls}">${esc(now)}</span>${ch?`<span class="tk ${cls}">${ch>0?'▲':'▼'} ${Math.abs(ch)}</span>`:''}</div><div class="small mute">Elo</div>`;
 }
-function reviewGame(g){if(!g||!window.Lab)return;const res=g.out==='W'?'Win':g.out==='D'?'Draw':'Loss';
-  Lab.review({pgn:g.pgn,url:g.url,color:g.color,title:`${g.me} (${g.rating}) vs ${g.opp} (${g.oppR})`,sub:`${new Date(g.end).toLocaleDateString()} · ${TC[g.tc]||g.tc} · ${res}, ${why(g)} · ${g.name}`})}
+function reviewGame(g){if(g&&window.Lab)Lab.reviewGame(g)}
 const svg=$('#chart'),tip=$('#ctip');
 let CH=null,cN=0,animKey='',hovI=-1;
 function chartPts(){
@@ -576,7 +576,7 @@ $('#cnum').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
 const ro=new ResizeObserver(()=>{if(S.games.length)drawChart()});ro.observe(svg);
 
 document.addEventListener('click',e=>{const b=e.target.closest('.rvb');if(b){const g=S.games.find(x=>x.url===b.dataset.u);if(g)reviewGame(g)}
-  if(e.target.closest('#labA'))window.Lab&&Lab.analyze();if(e.target.closest('#labP'))window.Lab&&Lab.play()});
+  if(e.target.closest('#labR'))window.Lab&&Lab.pick();if(e.target.closest('#labA'))window.Lab&&Lab.analyze();if(e.target.closest('#labP'))window.Lab&&Lab.play()});
 $('#months').addEventListener('change',()=>{if(me&&me.chess)analyze(me.chess)});
 $('#wsu').onclick=()=>openDlg('signup');$('#wli').onclick=()=>openDlg('login');
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.tc=b.dataset.tc;render()}});
