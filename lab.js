@@ -520,5 +520,5 @@ async function posAnswer(kind){
   return null;
 }
 
-window.Lab={posAnswer,mode:()=>root&&!root.hidden?mode:'',setGames:(g,u)=>{Pk.mine=(g||[]).filter(x=>x.pgn);Pk.user=u||''},reviewGame,pick:()=>openPicker(null).catch(()=>{}),review:d=>openReview(d).catch(()=>{}),analyze:f=>openAnalyze(f).catch(()=>{}),play:()=>openPlay().catch(()=>{}),close};
+window.Lab={pickUser:u=>openPicker(u).catch(()=>{}),posAnswer,mode:()=>root&&!root.hidden?mode:'',setGames:(g,u)=>{Pk.mine=(g||[]).filter(x=>x.pgn);Pk.user=u||''},reviewGame,pick:()=>openPicker(null).catch(()=>{}),review:d=>openReview(d).catch(()=>{}),analyze:f=>openAnalyze(f).catch(()=>{}),play:()=>openPlay().catch(()=>{}),close};
 })();

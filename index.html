@@ -103,6 +103,7 @@ body.open #scrim{opacity:1;pointer-events:auto}body.open #side{transform:none;bo
 .who img{width:clamp(88px,12vw,120px);height:clamp(88px,12vw,120px);border-radius:2px;background:var(--sq);object-fit:cover}
 </style>
 <nav class="bar"><div class="wrap">
+  <div class="views seg" id="views" role="tablist" aria-label="Pages" hidden><button data-v="home">⌂ Home</button><button data-v="stats">▤ My stats</button></div>
   <div id="acctBox"></div>
 </div></nav>
 <div id="scrim"></div>
@@ -192,6 +193,25 @@ table{width:100%;border-collapse:collapse;font-size:19px}
 th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-weight:600;color:var(--mute);font-size:17px}
 td.n,th.n{text-align:right;white-space:nowrap}
+.views{margin-right:auto}.views button{font-size:19px}
+.views button[aria-pressed=true]{background:var(--green);color:#fff}
+body[data-view=home] #out,body[data-view=home] #who,body[data-view=home] #status{display:none!important}
+body[data-view=stats] #home{display:none!important}
+.hhead{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;margin-bottom:18px}
+.lbgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:20px;align-items:start}
+.lbh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:8px}.lbh h3{margin:0;font-size:26px}
+.lb{display:grid;gap:3px;max-height:70vh;overflow:auto}
+.lbr{display:grid;grid-template-columns:3.2em 34px minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;width:100%;background:var(--bg);border:1px solid transparent;color:var(--ink);padding:6px 10px;border-radius:2px;cursor:pointer;font:inherit;font-size:20px;min-height:0}
+.lbr:hover,.lbr:focus-visible{border-color:var(--gold)}
+.lbr.you{background:#12224a;border-color:var(--gold)}
+.lbr .rk{color:var(--mute)}.lbr.top3 .rk{color:#f2c94c}
+.lbr img,.lbr .av{width:34px;height:34px;border-radius:2px;object-fit:cover;margin:0}
+.lbr .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbr .nm small{display:block;color:var(--mute);font-size:16px;overflow:hidden;text-overflow:ellipsis}
+.lbr .sc{text-align:right;white-space:nowrap;font-size:24px}.lbr .sc small{display:block;font-size:15px;color:var(--mute)}
+.ttl{display:inline-block;background:#b3361f;color:#fff;font-size:15px;padding:0 4px;margin-right:6px;border-radius:2px;vertical-align:2px}
+.flag{font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;font-size:16px;margin-left:6px}
+.up{color:var(--win)}.dn{color:var(--loss)}
 .rvb.btn{min-height:32px;padding:0 10px;font-size:18px}
 #acctBox .btn{min-height:40px;font-size:19px}
 .res{display:inline-block;width:26px;text-align:center;border-radius:2px;font-weight:700;color:#fff}
@@ -200,6 +220,13 @@ a{color:#6f9bff}
 .bar2{height:10px;border-radius:2px;background:var(--loss)}
 @media(max-width:600px){table{font-size:17px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
 </style>
+<section id="home" class="band" hidden><div class="wrap">
+  <div class="hhead"><div><h2 style="margin:0">Leaderboards</h2><p class="mute small" style="margin:2px 0 0">Click any player to see their games and review them with Stockfish.</p></div><div class="seg" id="lbTc" role="group" aria-label="Category"></div></div>
+  <div class="lbgrid">
+    <section class="card"><div class="lbh"><h3>World top 50</h3><span class="mute small" id="lbWorldSt"></span></div><div class="lb" id="lbWorld"></div></section>
+    <section class="card"><div class="lbh"><h3>Around your level</h3><span class="mute small" id="lbNearSt"></span></div><p class="mute small" style="margin:0 0 8px">Players you've faced recently, ranked by their current rating, with you in the list.</p><div class="lb" id="lbNear"></div></section>
+  </div>
+</div></section>
 <section id="out" class="band" hidden><div class="wrap">
   <div class="rates" id="rates"></div>
   <div class="filters">
@@ -231,7 +258,7 @@ a{color:#6f9bff}
 
 <footer class="band mute small"><div class="wrap">Data from the <a href="https://www.chess.com/news/view/published-data-api">Chess.com Published-Data API</a>. Recent games can take a few minutes to appear there.</div></footer>
 
-<script src="lab.js?v=11"></script>
+<script src="lab.js?v=12"></script>
 <script>
 {
 /* ===== ACCOUNTS =====
@@ -299,6 +326,9 @@ function renderAcct(){
     box.innerHTML=`<button class="btn ghost" id="li">Log in</button><button class="btn" id="su">Sign up</button>`;
   }
   $('#welcome').hidden=!!me;
+  const linked=!!(me&&me.chess);$('#views').hidden=!linked;$('#home').hidden=!linked;
+  if(linked&&!document.body.dataset.view){let v='home';try{v=localStorage.getItem('cc_view')||'home'}catch(_){}setView(v)}
+  if(!linked)delete document.body.dataset.view;
   if(!me||!me.chess){$('#out').hidden=true;$('#who').innerHTML=''}
   fillAv();
   const show=me&&(!me.chess||editing);
@@ -479,6 +509,7 @@ const score=gs=>gs.length?Math.round(100*gs.reduce((s,g)=>s+(g.out==='W'?1:g.out
 
 function render(){
   if(window.Lab)Lab.setGames(S.games,S.user);
+  if(document.body.dataset.view==='home')Home.render();
   for(const b of document.querySelectorAll('#tabs button'))b.setAttribute('aria-pressed',b.dataset.tc===S.tc);
   const G=S.tc==='all'?S.games:S.games.filter(g=>g.tc===S.tc);
   const c=k=>G.filter(g=>g.out===k).length,W=c('W'),D=c('D'),L=c('L');
@@ -673,6 +704,48 @@ $('#cact').addEventListener('click',e=>{const b=e.target.closest('[data-rv]');if
   };
   requestAnimationFrame(frame);
 }
+/* ===== HOME: leaderboards ===== */
+const LBK={rapid:'live_rapid',blitz:'live_blitz',bullet:'live_bullet',daily:'daily',puzzles:'tactics'};
+const LBN={rapid:'Rapid',blitz:'Blitz',bullet:'Bullet',daily:'Daily',puzzles:'Puzzles'};
+const Home={tc:null,world:null,near:{},busy:false,tok:0};
+const flag=u=>{const c=(String(u||'').split('/').pop()||'').toUpperCase();return /^[A-Z]{2}$/.test(c)&&c!=='XX'&&c!=='XE'?String.fromCodePoint(...[...c].map(x=>127397+x.charCodeAt(0))):''};
+const lbRow=(o)=>`<button class="lbr${o.you?' you':''}${o.rank<=3&&o.world?' top3':''}" data-u="${esc(o.username)}"><span class="rk">#${esc(o.rank)}</span>${o.avatar?`<img src="${esc(o.avatar)}" alt="" loading="lazy">`:av(o.username)}<span class="nm">${o.title?`<span class="ttl">${esc(o.title)}</span>`:''}${esc(o.username)}${o.flag?`<span class="flag">${o.flag}</span>`:''}${o.sub?`<small>${esc(o.sub)}</small>`:''}</span><span class="sc">${esc(o.score??'—')}${o.extra?`<small>${o.extra}</small>`:''}</span></button>`;
+function setView(v){document.body.dataset.view=v;for(const b of $('#views').children)b.setAttribute('aria-pressed',b.dataset.v===v);try{localStorage.setItem('cc_view',v)}catch(_){}if(v==='home')Home.render();if(v==='stats'&&S.games.length)drawChart()}
+$('#views').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setView(b.dataset.v)});
+Home.render=async function(){
+  if(document.body.dataset.view!=='home'||!me||!me.chess)return;
+  if(!this.tcUser){const n={};for(const g of S.games)n[g.tc]=(n[g.tc]||0)+1;this.tc=Object.keys(n).filter(k=>LBK[k]).sort((a,b)=>n[b]-n[a])[0]||'rapid'}
+  $('#lbTc').innerHTML=Object.keys(LBK).map(k=>`<button data-tc="${k}" aria-pressed="${k===this.tc}">${ICON[k]||''}${LBN[k]}</button>`).join('');
+  const tc=this.tc,my=++this.tok;
+  // world
+  const W=$('#lbWorld');
+  if(!this.world){W.innerHTML='<p class="mute">Loading the world leaderboard…</p>';
+    try{const r=await fetch('https://api.chess.com/pub/leaderboards');if(!r.ok)throw 0;this.world=await r.json()}catch(_){W.innerHTML='<p class="mute">Could not load the leaderboard from Chess.com. Try again in a minute.</p>';this.world=null}}
+  if(my!==this.tok)return;
+  if(this.world){const L=(this.world[LBK[tc]]||[]).slice(0,50);$('#lbWorldSt').textContent=L.length?`${LBN[tc]} · top ${L.length}`:'';
+    W.innerHTML=L.length?L.map(p=>{const d=p.trend_score&&p.trend_score.delta;return lbRow({world:1,rank:p.rank,username:p.username,avatar:p.avatar,title:p.title,flag:flag(p.country),sub:p.name||'',score:p.score,you:p.username.toLowerCase()===S.user,
+      extra:(d?`<span class="${p.trend_score.direction>0?'up':'dn'}">${p.trend_score.direction>0?'▲':'▼'}${Math.abs(d)}</span> `:'')+(p.win_count!=null?`${p.win_count}W ${p.loss_count}L ${p.draw_count}D`:'')})}).join(''):'<p class="mute">No leaderboard for this category right now.</p>'}
+  // around your level
+  const N=$('#lbNear');const key=tc==='puzzles'?null:'chess_'+tc;
+  const pool=tc==='puzzles'?S.games:S.games.filter(g=>g.tc===tc);
+  const names=[];const seen=new Set();for(const g of pool){const k=g.opp.toLowerCase();if(!seen.has(k)){seen.add(k);names.push(g.opp)}if(names.length>=40)break}
+  const myR=tc==='puzzles'?S.stats&&S.stats.tactics&&S.stats.tactics.highest&&S.stats.tactics.highest.rating:S.stats&&S.stats[key]&&S.stats[key].last&&S.stats[key].last.rating;
+  if(!names.length){N.innerHTML=`<p class="mute">You haven't played any ${LBN[tc]} games in this date range.</p>`;$('#lbNearSt').textContent='';return}
+  const rec=u=>{const gs=S.games.filter(g=>g.opp.toLowerCase()===u.toLowerCase());const w=gs.filter(g=>g.out==='W').length,l=gs.filter(g=>g.out==='L').length,d=gs.length-w-l;return `you ${w}-${l}-${d}`};
+  const draw=()=>{if(my!==this.tok)return;const rows=names.map(u=>{const st=this.near[u.toLowerCase()];if(!st)return null;const r=tc==='puzzles'?st.tactics&&st.tactics.highest&&st.tactics.highest.rating:st[key]&&st[key].last&&st[key].last.rating;return r?{username:u,score:r,avatar:st._avatar}:null}).filter(Boolean);
+    if(myR)rows.push({username:me.chess,score:myR,you:true,avatar:AVC[S.user]});
+    rows.sort((a,b)=>b.score-a.score);const yi=rows.findIndex(r=>r.you);
+    N.innerHTML=rows.map((r,i)=>lbRow({rank:i+1,username:r.username,avatar:r.avatar,score:r.score,you:r.you,sub:r.you?'You':rec(r.username),
+      extra:r.you||!myR?'':`<span class="${r.score>myR?'dn':'up'}">${r.score>myR?'+':''}${r.score-myR}</span> vs you`})).join('');
+    fillAv();const ye=N.querySelector('.you');if(ye){N.scrollTop=ye.offsetTop-N.offsetTop-N.clientHeight/2+ye.clientHeight/2}
+    const done=names.filter(u=>this.near[u.toLowerCase()]).length;$('#lbNearSt').textContent=done<names.length?`checking ${done}/${names.length}…`:(yi>=0?`you're #${yi+1} of ${rows.length}`:'')};
+  draw();
+  const todo=names.filter(u=>!this.near[u.toLowerCase()]);
+  const work=async()=>{while(todo.length&&my===this.tok){const u=todo.shift();try{const [st,pr]=await Promise.all([j(API+encodeURIComponent(u.toLowerCase())+'/stats'),j(API+encodeURIComponent(u.toLowerCase())).catch(()=>({}))]);st._avatar=pr.avatar||'';this.near[u.toLowerCase()]=st}catch(_){this.near[u.toLowerCase()]={}}draw()}};
+  await Promise.all([work(),work(),work(),work()]);draw();
+};
+$('#lbTc').addEventListener('click',e=>{const b=e.target.closest('button');if(b){Home.tc=b.dataset.tc;Home.tcUser=true;Home.render()}});
+document.getElementById('home').addEventListener('click',e=>{const b=e.target.closest('.lbr');if(b&&window.Lab)Lab.pickUser(b.dataset.u)});
 function reviewGame(g){if(g&&window.Lab)Lab.reviewGame(g)}
 const svg=$('#chart'),tip=$('#ctip');
 let CH=null,cN=0,animKey='',hovI=-1;
