@@ -10,10 +10,10 @@
 /* VOICE: a friendly, sharp coach reading your scoresheet.
    IDEA: the board itself — green and light squares, a clipboard of findings.
    PICTURE: your rating line drawn large across the page.
-   COLOUR/TYPE: board green #4e7837 dominant, light square #ebecd0 support, gold #f2b632 accent; Sora + Inter.
+   COLOUR/TYPE: near-black #05070c ground, dark blue #1f4fc4 dominant, bright blue #3d74f5 accent; Sora + Inter.
    LAYOUT: slim toolbar (search + account), link card, ratings, notes, chart, openings, endings, games. */
-:root{color-scheme:light dark;--bg:light-dark(#f7f7f2,#14170f);--card:light-dark(#fff,#1d2216);--ink:light-dark(#1b1f14,#eceee4);--mute:light-dark(#5d6452,#a3ab95);--line:light-dark(#e2e4d6,#2d3424);--green:#4e7837;--sq:#ebecd0;--gold:#f2b632;--win:light-dark(#3d7a2a,#86c46a);--loss:light-dark(#b3361f,#f08a72);--draw:light-dark(#7b7f70,#a7ab9c)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:dark;--bg:#05070c;--card:#0b1324;--ink:#e6edfa;--mute:#8c9ab4;--line:#1a2742;--green:#1f4fc4;--sq:#16254a;--gold:#3d74f5;--win:#5fbf7a;--loss:#f07a6a;--draw:#8792a6}
+
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
 h2,h3{font-family:Sora,Inter,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
@@ -26,9 +26,9 @@ h2{font-size:22px;margin-bottom:14px}
 button,input,select{font:inherit;font-size:16px;min-height:44px;border-radius:10px}
 input,select{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px}
 .btn{border:0;padding:0 18px;background:var(--green);color:#fff;font-weight:600;cursor:pointer}
-.btn.gold{background:var(--gold);color:#1b1f14}.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.gold{background:var(--gold);color:#fff}.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
 .btn:disabled{opacity:.6;cursor:wait}
-.link{background:none;border:0;color:var(--green);text-decoration:underline;cursor:pointer;padding:0;min-height:0;font-weight:500}
+.link{background:none;border:0;color:#6f9bff;text-decoration:underline;cursor:pointer;padding:0;min-height:0;font-weight:500}
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -47,7 +47,7 @@ input,select{border:1px solid var(--line);background:var(--card);color:var(--ink
 #acctBox{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .me{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px 0 6px;border-radius:24px;cursor:pointer;font-weight:600}
 .me .av{width:32px;height:32px;border-radius:50%;margin:0}
-#scrim{position:fixed;inset:0;background:rgba(10,14,6,.5);z-index:20;opacity:0;pointer-events:none;transition:opacity .2s}
+#scrim{position:fixed;inset:0;background:rgba(0,2,8,.65);z-index:20;opacity:0;pointer-events:none;transition:opacity .2s}
 #side{position:fixed;top:0;right:0;bottom:0;width:min(320px,88vw);background:var(--card);border-left:1px solid var(--line);z-index:21;transform:translateX(100%);transition:transform .25s ease;padding:22px;display:flex;flex-direction:column;gap:14px}
 body.open #scrim{opacity:1;pointer-events:auto}body.open #side{transform:none;box-shadow:-12px 0 40px rgba(0,0,0,.25)}
 #side .top{display:flex;justify-content:space-between;align-items:center}
@@ -55,7 +55,7 @@ body.open #scrim{opacity:1;pointer-events:auto}body.open #side{transform:none;bo
 #side .prof .av{width:56px;height:56px;border-radius:12px;margin:0;font-size:22px}
 #side .btn{width:100%}
 #side hr{border:0;border-top:1px solid var(--line);width:100%;margin:4px 0}
-.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:20px;background:var(--sq);color:#1b1f14;font-size:14px;font-weight:600}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:20px;background:var(--sq);color:var(--ink);font-size:14px;font-weight:600}
 #status{min-height:24px;font-weight:500;margin-bottom:12px}
 .who{display:flex;align-items:center;gap:18px;margin-bottom:24px}
 .who strong{font:800 clamp(24px,3vw,32px)/1.1 Sora,sans-serif}
@@ -104,7 +104,7 @@ body.open #scrim{opacity:1;pointer-events:auto}body.open #side{transform:none;bo
 
 <style>
 dialog{border:0;border-radius:16px;padding:0;width:min(420px,92vw);background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
-dialog::backdrop{background:rgba(20,30,12,.55)}
+dialog::backdrop{background:rgba(0,2,8,.7)}
 dialog form{padding:26px;display:grid;gap:12px}
 dialog label{display:grid;gap:4px;font-weight:500;font-size:14px}
 .dtop{display:flex;justify-content:space-between;align-items:center}
@@ -133,9 +133,9 @@ dialog label{display:grid;gap:4px;font-weight:500;font-size:14px}
 .rh{display:flex!important;align-items:center;gap:8px;font-weight:600;color:var(--ink)}
 .ic{width:26px;height:26px;flex:none}
 .tabs .ic{width:20px;height:20px;vertical-align:-5px;margin-right:6px}
-.av{width:28px;height:28px;border-radius:6px;flex:none;display:inline-grid;place-items:center;background:var(--sq);color:#1b1f14;font-weight:700;font-size:13px;overflow:hidden;vertical-align:middle;margin-right:8px}
+.av{width:28px;height:28px;border-radius:6px;flex:none;display:inline-grid;place-items:center;background:var(--sq);color:#cfdcff;font-weight:700;font-size:13px;overflow:hidden;vertical-align:middle;margin-right:8px}
 .av img{width:100%;height:100%;object-fit:cover;display:block}
-.chip .av{width:22px;height:22px;margin:0 0 0 -6px;font-size:11px;border-radius:50%;background:#fff}
+.chip .av{width:22px;height:22px;margin:0 0 0 -6px;font-size:11px;border-radius:50%}
 .rec{display:flex!important;gap:10px;margin-top:6px;font-size:13px;font-weight:600}
 .rec .w{color:var(--win)}.rec .l{color:var(--loss)}.rec .d{color:var(--draw)}
 .rate .wdl{height:8px;margin:6px 0 0}
@@ -152,7 +152,7 @@ th{font-weight:600;color:var(--mute);font-size:13px}
 td.n,th.n{text-align:right;white-space:nowrap}
 .res{display:inline-block;width:26px;text-align:center;border-radius:6px;font-weight:700;color:#fff}
 .W{background:var(--win)}.L{background:var(--loss)}.D{background:var(--draw)}
-a{color:var(--green)}
+a{color:#6f9bff}
 .bar2{height:10px;border-radius:5px;background:var(--loss)}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
 </style>
