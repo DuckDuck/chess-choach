@@ -58,6 +58,12 @@ body.open #scrim{opacity:1;pointer-events:auto}body.open #side{transform:none;bo
 .chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:20px;background:var(--sq);color:var(--ink);font-size:14px;font-weight:600}
 #status{min-height:24px;font-weight:500;margin-bottom:12px}
 .who{display:flex;align-items:center;gap:18px;margin-bottom:24px}
+.elo{margin-left:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 20px;min-width:200px;text-align:right}
+.elo .lab{display:flex;justify-content:flex-end;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--mute)}
+.elo .lab .ic{width:20px;height:20px}
+.elo .num{font:800 clamp(36px,5vw,52px)/1 Sora,sans-serif;margin:6px 0 4px}
+.elo .chg{font-weight:700;font-size:14px}.elo .up{color:var(--win)}.elo .dn{color:var(--loss)}
+@media(max-width:600px){.who{flex-wrap:wrap}.elo{margin-left:0;width:100%;text-align:left}.elo .lab{justify-content:flex-start}}
 .who strong{font:800 clamp(24px,3vw,32px)/1.1 Sora,sans-serif}
 .who img{width:clamp(88px,12vw,120px);height:clamp(88px,12vw,120px);border-radius:16px;background:var(--sq);object-fit:cover}
 </style>
@@ -363,7 +369,7 @@ async function analyze(u){
     try{prof=await j(API+encodeURIComponent(u))}catch(err){if(err.message==='404')throw new Error('No Chess.com player named "'+u+'".');throw err}
     AVC[u]=prof.avatar||'';fillAv();
     const stats=await j(API+encodeURIComponent(u)+'/stats').catch(()=>({}));
-    $('#who').innerHTML=`<div class="who">${prof.avatar?`<img src="${esc(prof.avatar)}" alt="">`:''}<strong>${esc(prof.name||prof.username)}</strong></div>`;
+    $('#who').innerHTML=`<div class="who">${prof.avatar?`<img src="${esc(prof.avatar)}" alt="">`:''}<strong>${esc(prof.name||prof.username)}</strong><div class="elo" id="elo" hidden></div></div>`;
     const arch=(await j(API+encodeURIComponent(u)+'/games/archives')).archives||[];
     const take=arch.slice(-(+$('#months').value)).reverse();
     let games=[];
@@ -460,9 +466,26 @@ function render(){
   $('#games').innerHTML=`<thead><tr><th>Result</th><th>Opponent</th><th>Opening</th><th>Type</th><th class="n">Date</th></tr></thead><tbody>${G.slice(0,25).map(g=>`<tr><td><span class="res ${g.out}">${g.out}</span> <span class="small mute">${esc(g.out==='D'?'Draw':CAUSE[g.cause]||g.cause)}</span></td><td>${av(g.opp)}<a href="${esc(g.url)}">${esc(g.opp)}</a> <span class="mute">(${esc(g.oppR)})</span></td><td>${esc(g.name)}</td><td>${ICON[g.tc]?ICON[g.tc].replace('class="ic"','class="ic" style="width:18px;height:18px;vertical-align:-4px;margin-right:4px"'):''}${esc(TC[g.tc]||g.tc)} · ${g.color==='white'?'White':'Black'}</td><td class="n">${new Date(g.end).toLocaleDateString()}</td></tr>`).join('')}</tbody>`;
 
   drawChart();
+  renderElo();
   fillAv();
 }
 
+
+function renderElo(){
+  const box=$('#elo');if(!box)return;
+  let tc=S.tc;
+  if(tc==='all'){const n={};for(const g of S.games)if(g.rated)n[g.tc]=(n[g.tc]||0)+1;tc=Object.keys(n).sort((a,b)=>n[b]-n[a])[0]}
+  const st=(S.stats||{})['chess_'+tc];
+  const pts=S.games.filter(g=>g.tc===tc&&g.rated).sort((a,b)=>a.end-b.end);
+  const now=st&&st.last?st.last.rating:pts.length?pts[pts.length-1].rating:null;
+  if(now==null){box.hidden=true;return}
+  const ch=pts.length>1?now-pts[0].rating:0;
+  const range=$('#months').selectedOptions[0].textContent.toLowerCase();
+  box.hidden=false;
+  box.innerHTML=`<div class="lab">${ICON[tc]||''}${esc(TC[tc]||tc)} Elo</div><div class="num">${esc(now)}</div>
+    <div class="chg ${ch>0?'up':ch<0?'dn':''}">${ch>0?'▲ +'+ch:ch<0?'▼ '+ch:'No change'} <span class="mute" style="font-weight:500">${esc(range)}</span></div>
+    ${st&&st.best?`<div class="small mute">Best ${esc(st.best.rating)}</div>`:''}`;
+}
 const svg=$('#chart');
 function drawChart(){
   let tc=S.tc;
