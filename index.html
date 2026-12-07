@@ -785,7 +785,8 @@ $('#cact').addEventListener('click',e=>{const b=e.target.closest('[data-rv]');if
   requestAnimationFrame(frame);
 }
 /* ===== WATCH LIVE ===== */
-const Watch={list:[],plat:'all',q:'',cur:null,chat:false,loaded:0,timer:null};
+const Watch={list:[],plat:'all',q:'',cur:null,chat:false,loaded:0,timer:null,
+  featured:[['Chess.com','chess'],['Hikaru','gmhikaru'],['BotezLive','botezlive'],['GothamChess','gothamchess']].map(([n,id])=>({user:n,src:{type:'twitch',id},srcs:{twitch:{type:'twitch',id}},plats:['twitch'],link:'https://twitch.tv/'+id,featured:1}))};
 const ytId=u=>{const m=String(u||'').match(/(?:v=|youtu\.be\/|\/live\/)([\w-]{6,})/);return m?m[1]:''};
 const twName=u=>{const m=String(u||'').match(/twitch\.tv\/([\w]+)/i);return m?m[1].toLowerCase():''};
 Watch.load=async function(force){
@@ -793,8 +794,9 @@ Watch.load=async function(force){
   $('#wSt').textContent='Loading live streamers…';
   try{const r=await fetch('https://api.chess.com/pub/streamers');if(!r.ok)throw 0;const d=await r.json();
     this.list=(d.streamers||[]).map(x=>{const pl=(x.platforms||[]).filter(p=>p.is_live);const main=pl.find(p=>p.is_main_live_platform)||pl[0];if(!main)return null;
-      const src=main.type==='twitch'?{type:'twitch',id:twName(main.channel_url||main.stream_url||x.twitch_url)}:main.type==='youtube'?{type:'youtube',id:ytId(main.stream_url)}:null;
-      if(!src||!src.id)return null;return {user:x.username,avatar:x.avatar,url:x.url,src,plats:pl.map(p=>p.type),link:main.stream_url||main.channel_url}}).filter(Boolean);
+      const mk=p=>p.type==='twitch'?{type:'twitch',id:twName(p.channel_url||p.stream_url||x.twitch_url),link:p.stream_url||p.channel_url}:p.type==='youtube'?{type:'youtube',id:ytId(p.stream_url),link:p.stream_url||p.channel_url}:null;
+      const srcs={};for(const p of pl){const v=mk(p);if(v&&v.id)srcs[v.type]=v}const src=mk(main);
+      if(!src||!src.id)return null;return {user:x.username,avatar:x.avatar,url:x.url,src,srcs,plats:Object.keys(srcs),link:src.link}}).filter(Boolean);
     this.loaded=Date.now();$('#wSt').textContent=`${this.list.length} Chess.com streamers live right now · updates every 2 minutes`;
   }catch(_){$('#wSt').textContent='Could not load streamers from Chess.com. Try again in a minute.'}
   this.draw();
@@ -802,16 +804,18 @@ Watch.load=async function(force){
 };
 Watch.draw=function(){
   const q=this.q.toLowerCase();const L=this.list.filter(s=>(this.plat==='all'||s.plats.includes(this.plat))&&(!q||s.user.toLowerCase().includes(q)));
-  $('#wList').innerHTML=L.length?L.map(s=>`<button class="lbr${this.cur&&this.cur.user===s.user?' on':''}" data-w="${esc(s.user)}">${s.avatar?`<img src="${esc(s.avatar)}" alt="" loading="lazy">`:av(s.user)}<span class="nm">${esc(s.user)}<small><span class="livedot">●</span> live${s.plats.map(p=>`<span class="plat ${esc(p)}">${p==='twitch'?'Twitch':p==='youtube'?'YouTube':esc(p)}</span>`).join('')}</small></span><span></span></button>`).join(''):'<p class="mute">No live streams match.</p>';
+  const F=(this.plat==='youtube'?[]:this.featured).filter(s=>!q||s.user.toLowerCase().includes(q));
+  const feat=F.length?`<div class="mute small" style="margin:2px 2px 4px">Big chess channels (may be offline)</div>`+F.map(s=>`<button class="lbr${this.cur&&this.cur.user===s.user?' on':''}" data-w="${esc(s.user)}">${av(s.user)}<span class="nm">${esc(s.user)}<small>twitch.tv/${esc(s.src.id)}<span class="plat twitch">Twitch</span></small></span><span></span></button>`).join('')+`<div class="mute small" style="margin:10px 2px 4px">Live now</div>`:'';
+  $('#wList').innerHTML=feat+(L.length?L.map(s=>`<button class="lbr${this.cur&&this.cur.user===s.user?' on':''}" data-w="${esc(s.user)}">${s.avatar?`<img src="${esc(s.avatar)}" alt="" loading="lazy">`:av(s.user)}<span class="nm">${esc(s.user)}<small><span class="livedot">●</span> live${s.plats.map(p=>`<span class="plat ${esc(p)}">${p==='twitch'?'Twitch':p==='youtube'?'YouTube':esc(p)}</span>`).join('')}</small></span><span></span></button>`).join(''):'<p class="mute">No live streams match.</p>');
 };
 Watch.play=function(user){
-  const s=this.list.find(x=>x.user===user);if(!s)return;this.cur=s;const host=location.hostname||'localhost';
+  const s0=this.list.find(x=>x.user===user)||this.featured.find(x=>x.user===user);if(!s0)return;const pick=this.plat!=='all'&&s0.srcs&&s0.srcs[this.plat];const s=pick?{...s0,src:pick,link:pick.link}:s0;this.cur=s;const host=location.hostname||'localhost';
   const src=s.src.type==='twitch'?`https://player.twitch.tv/?channel=${encodeURIComponent(s.src.id)}&parent=${encodeURIComponent(host)}&muted=false`:`https://www.youtube.com/embed/${encodeURIComponent(s.src.id)}?autoplay=1`;
   $('#wPlayer').innerHTML=`<iframe src="${esc(src)}" title="${esc(s.user)} live stream" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
   const tw=s.src.type==='twitch';
   $('#wBar').innerHTML=`<span class="wn">${s.avatar?`<img src="${esc(s.avatar)}" alt="">`:''}${esc(s.user)}<span class="plat ${s.src.type}">${tw?'Twitch':'YouTube'}</span></span>
     ${tw?`<button class="btn ghost" id="wChatB">${this.chat?'Hide chat':'Show chat'}</button>`:''}
-    <button class="btn ghost" id="wStats">♟ Their chess stats</button>
+    ${s.featured?'':`<button class="btn ghost" id="wStats">♟ Their chess stats</button>`}
     <a class="btn ghost" style="display:inline-grid;place-items:center;text-decoration:none" href="${esc(s.link||(tw?'https://twitch.tv/'+s.src.id:'https://youtube.com/watch?v='+s.src.id))}" target="_blank" rel="noopener">Open on ${tw?'Twitch':'YouTube'} ↗</a>`;
   this.showChat();this.draw();
 };
@@ -821,7 +825,7 @@ Watch.stop=function(){$('#wPlayer').innerHTML='<div class="wempty">Pick a stream
 Watch.start=function(){this.load();clearInterval(this.timer);this.timer=setInterval(()=>{if(!document.hidden)this.load(true)},120000)};
 $('#wList').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(b)Watch.play(b.dataset.w)});
 $('#wBar').addEventListener('click',e=>{if(e.target.id==='wChatB'){Watch.chat=!Watch.chat;e.target.textContent=Watch.chat?'Hide chat':'Show chat';Watch.showChat()}if(e.target.id==='wStats'&&Watch.cur){const u=Watch.cur.user;Watch.stop();openPlayer(u)}});
-$('#wPlat').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;Watch.plat=b.dataset.p;for(const x of $('#wPlat').children)x.setAttribute('aria-pressed',x===b);Watch.draw()});
+$('#wPlat').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;Watch.plat=b.dataset.p;for(const x of $('#wPlat').children)x.setAttribute('aria-pressed',x===b);Watch.draw();if(Watch.cur&&Watch.plat!=='all'&&Watch.cur.src.type!==Watch.plat&&Watch.cur.srcs&&Watch.cur.srcs[Watch.plat])Watch.play(Watch.cur.user)});
 $('#wQ').addEventListener('input',e=>{Watch.q=e.target.value;Watch.draw()});
 
 /* ===== HOME: leaderboards ===== */
