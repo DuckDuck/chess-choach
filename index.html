@@ -482,7 +482,7 @@ function renderElo(){
   const ch=pts.length>1?now-pts[0].rating:0;
   const range=$('#months').selectedOptions[0].textContent.toLowerCase();
   box.hidden=false;
-  box.innerHTML=`<div class="num">${esc(now)}</div><div class="small mute">Elo${st&&st.best?` · best ${esc(st.best.rating)}`:''}</div>`;
+  box.innerHTML=`<div class="num ${ch>0?'up':ch<0?'dn':''}" title="${ch>0?'+':''}${ch} over the ${esc(range)}">${esc(now)}</div><div class="small mute">Elo</div>`;
 }
 const svg=$('#chart');
 function drawChart(){
