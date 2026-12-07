@@ -239,13 +239,15 @@ function purpose(fen,m){
   else if((m.piece==='n'||m.piece==='b')&&(m.from[1]==='1'||m.from[1]==='8')&&n<=15)out.push(`develops the ${PN[m.piece]}`+(['c3','f3','c6','f6','d2','e2','d7','e7','c4','f4','c5','f5','b5','g5','b4','g4'].includes(m.to)?' to a natural square':''));
   else if(m.piece==='p'&&CENTER.has(m.to)&&n<=12)out.push('fights for the center');
   else if(m.piece==='q'&&n<=6)out.push('brings the queen out early, where it can get chased around');
-  else if(m.piece==='k'&&n<=25)out.push('moves the king and gives up castling');
+  else if(m.piece==='k'&&n<=25&&/[KQ]/i.test(fen.split(' ')[2].replace(m.color==='w'?/[kq]/g:/[KQ]/g,'')))out.push('moves the king and gives up castling');
   else if(m.piece==='r'&&n>10)out.push('activates the rook');
   else if(m.piece==='p'&&n>25)out.push('pushes a pawn forward');
   if(m.san.includes('+'))out.push('gives check');
   const fen2=mk(fen,m.from+m.to+(m.promotion||''));
-  if(fen2&&!m.san.includes('#')){const h=hits(fen2.c.fen(),m.to);if(h.length>=2)out.push(`and attacks the ${h.map(x=>PN[x.t]).slice(0,2).join(' and ')} at once (a fork)`);else if(h.length===1&&PV[h[0].t]>PV[m.piece])out.push(`and attacks the ${PN[h[0].t]}`)}
-  return out.length?out:['makes a quiet move'];
+  const base=out.length;
+  if(fen2&&!m.san.includes('#')){const h=hits(fen2.c.fen(),m.to);if(h.length>=2)out.push(`attacks the ${h.map(x=>PN[x.t]).slice(0,2).join(' and ')} at once (a fork)`);else if(h.length===1&&PV[h[0].t]>PV[m.piece])out.push(`attacks the ${PN[h[0].t]}`)}
+  if(!base)out.unshift(`moves the ${PN[m.piece]} to ${m.to}`);
+  return out;
 }
 const join=a=>a.length<2?a[0]||'':a.slice(0,-1).join(', ')+' and '+a[a.length-1];
 function explain(k){
