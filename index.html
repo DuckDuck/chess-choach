@@ -64,7 +64,6 @@ body.open #scrim{opacity:1;pointer-events:auto}body.open #side{transform:none}
     <select id="months" aria-label="How far back">
       <option value="1">Last month</option><option value="3" selected>Last 3 months</option><option value="6">Last 6 months</option><option value="12">Last 12 months</option>
     </select>
-    <button class="btn gold" id="go">Load my games</button>
   </form>
   <div id="acctBox"></div>
 </div></nav>
@@ -277,7 +276,7 @@ $('#sclose').onclick=()=>side(false);$('#scrim').onclick=()=>side(false);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')side(false)});
 $('#side').addEventListener('click',async e=>{
   const id=e.target.id;
-  if(id==='out1'){side(false);await Store.signOut();me=null;editing=false;renderAcct();status('Logged out.')}
+  if(id==='out1'){side(false);stopPoll();await Store.signOut();me=null;editing=false;renderAcct();status('Logged out.')}
   if(id==='chg'){side(false);editing=true;$('#lu').value=me.chess||'';renderAcct();$('#lu').focus()}
 });
 $('#dclose').onclick=()=>$('#dlg').close();
@@ -356,7 +355,7 @@ function norm(g,u){
 
 async function analyze(u){
   u=u.trim().toLowerCase();if(!u)return;
-  $('#go').disabled=true;$('#out').hidden=true;$('#who').innerHTML='';
+  stopPoll();$('#months').disabled=true;$('#out').hidden=true;$('#who').innerHTML='';
   try{
     status('Looking up '+u+'…');
     let prof;
@@ -375,9 +374,32 @@ async function analyze(u){
     S={user:u,stats,tc:'all',games:games.map(g=>norm(g,u)).sort((a,b)=>b.end-a.end)};
     status(S.games.length?`${S.games.length} games loaded.`:'No standard chess games in that period. Try a longer range.');
     if(S.games.length){renderRates();render();$('#out').hidden=false}
+    startPoll();
   }catch(err){status(err.message==='Failed to fetch'?'Could not reach Chess.com. Check your connection and try again.':err.message)}
-  finally{$('#go').disabled=false}
+  finally{$('#months').disabled=false}
 }
+
+/* Auto-load new games: check this month's games every minute while the page is open. */
+let pollT=null,polling=false;
+function stopPoll(){clearInterval(pollT);pollT=null}
+function startPoll(){stopPoll();pollT=setInterval(poll,60000)}
+async function poll(){
+  if(polling||document.hidden||!S.user||!me||me.chess!==S.user)return;
+  polling=true;
+  try{
+    const d=new Date(),u=S.user;
+    const m=await j(`${API}${encodeURIComponent(u)}/games/${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,'0')}`).catch(()=>({games:[]}));
+    const have=new Set(S.games.map(g=>g.url));
+    const fresh=(m.games||[]).filter(g=>g.rules==='chess'&&!have.has(g.url)).map(g=>norm(g,u));
+    if(!fresh.length)return;
+    S.stats=await j(API+encodeURIComponent(u)+'/stats').catch(()=>S.stats);
+    S.games=fresh.concat(S.games).sort((a,b)=>b.end-a.end);
+    renderRates();render();$('#out').hidden=false;
+    const g=S.games[0];
+    status(`New game loaded: ${g.out==='W'?'win':g.out==='D'?'draw':'loss'} vs ${g.opp}. ${S.games.length} games total.`);
+  }finally{polling=false}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&pollT)poll()});
 
 function renderRates(){
   const st=S.stats||{},rows=[];
@@ -462,7 +484,8 @@ function drawChart(){
 }
 const ro=new ResizeObserver(()=>{if(S.games.length)drawChart()});ro.observe(svg);
 
-$('#f').addEventListener('submit',e=>{e.preventDefault();if(me&&me.chess)analyze(me.chess)});
+$('#f').addEventListener('submit',e=>e.preventDefault());
+$('#months').addEventListener('change',()=>{if(me&&me.chess)analyze(me.chess)});
 $('#wsu').onclick=()=>openDlg('signup');$('#wli').onclick=()=>openDlg('login');
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.tc=b.dataset.tc;render()}});
 
