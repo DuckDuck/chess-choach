@@ -270,7 +270,7 @@ async function openReview(data){
   const a=R.acc[R.me].length?Math.round(R.acc[R.me].reduce((x,y)=>x+y,0)/R.acc[R.me].length):null;
   const fb=mine.find(x=>x.c==='blunder'||x.c==='mistake');
   coach(`Review done: ${a!=null?a+'% accuracy, ':''}${nb} blunder${nb===1?'':'s'}, ${nm} mistake${nm===1?'':'s'}.`,
-    fb?`Your first big slip was move ${Math.floor(fb.j/2)+1}. ${R.moves[fb.j].san}. Jump there and compare it with the green arrow.`:'No big slips from you. Well played.');
+    fb?`Your first big slip was move ${Math.floor(fb.j/2)+1}${R.moves[fb.j].color==='b'?'…':'.'} ${R.moves[fb.j].san}. Jump there and compare it with the green arrow.`:'No big slips from you. Well played.');
 }
 function classify(){
   R.cls=[];R.acc={w:[],b:[]};
@@ -304,7 +304,7 @@ function renderReview(){
   $('#rvNow',root).innerHTML=now;
   if(i>0&&R.cls[i-1]&&mv.color===R.me&&(R.cls[i-1]==='blunder'||R.cls[i-1]==='mistake')&&R.lastSaid!==i){R.lastSaid=i;
     const bm=R.best[i-1]?uciToSan(R.pos[i-1],R.best[i-1]):'';
-    coach(`${Math.ceil(i/2)}. ${mv.san} was a ${R.cls[i-1]==='blunder'?'blunder':'mistake'}.`,bm?`Stockfish wanted ${bm}. Before a move like this, check what your opponent can capture or attack next.`:'')}
+    coach(`${Math.ceil(i/2)}${mv.color==='b'?'…':'.'} ${mv.san} was a ${R.cls[i-1]==='blunder'?'blunder':'mistake'}.`,bm?`Stockfish wanted ${bm}. Before a move like this, check what your opponent can capture or attack next.`:'')}
   else if(i>0&&R.cls[i-1]==='best'&&mv.color===R.me&&R.lastSaid!==i&&Math.random()<.35){R.lastSaid=i;coach(`${mv.san}: that is exactly what Stockfish would play.`,'')}
   let h='';for(let k=0;k<R.moves.length;k+=2){
     const cell=j=>{if(j>=R.moves.length)return'<span></span>';const cl=R.cls[j];return `<button class="mv${R.i===j+1?' on':''}" data-i="${j+1}">${esc(R.moves[j].san)}${cl&&cl!=='good'?`<span class="tag ${CLS[cl][2]}">${CLS[cl][0]}</span>`:''}</button>`};
