@@ -271,7 +271,7 @@ a{color:#6f9bff}
 @media(max-width:600px){table{font-size:17px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
 </style>
 <section id="home" class="band" hidden><div class="wrap">
-  <div class="hhead"><div><h2 style="margin:0">Leaderboards</h2><p class="mute small" style="margin:2px 0 0">Click any player to see their full stats.</p></div><div class="seg" id="lbTc" role="group" aria-label="Category"></div></div>
+  <div class="hhead"><div><h2 style="margin:0">Leaderboards</h2><p class="mute small" style="margin:2px 0 0">Click any player to see their full stats. <span style="color:#3fd06a">●</span> = online in the last hour.</p></div><div class="seg" id="lbTc" role="group" aria-label="Category"></div></div>
   <section class="card lvl" id="lvl" hidden></section>
   <div class="lbgrid">
     <section class="card"><div class="lbh"><h3>World top 50</h3><span class="mute small" id="lbWorldSt"></span></div><div class="lb" id="lbWorld"></div></section>
@@ -503,9 +503,9 @@ function norm(g,u){
 
 let MY=null,anTok=0;
 function whoHtml(prof,st,viewing){
-  const cc=flag(prof.country),on=prof.last_online&&Date.now()/1000-prof.last_online<300;
+  const cc=flag(prof.country),on=LIVE.has(String(prof.username).toLowerCase())||(prof.last_online&&Date.now()/1000-prof.last_online<3600);
   const meta=[prof.name&&prof.name.toLowerCase()!==String(prof.username).toLowerCase()&&esc(prof.name),cc&&`<span class="flag" style="margin:0">${esc(cc)}</span>${prof.location?' '+esc(prof.location):''}`,
-    prof.last_online&&`<span class="${on?'pf-on':''}">${on?'● online now':'last online '+esc(ago(prof.last_online))}</span>`,
+    prof.last_online&&`<span class="${on?'pf-on':''}">${on?(LIVE.has(String(prof.username).toLowerCase())?'● online · streaming live':'● online · active '+esc(ago(prof.last_online))):'last online '+esc(ago(prof.last_online))}</span>`,
     prof.joined&&'joined '+esc(new Date(prof.joined*1000).toLocaleDateString(undefined,{month:'short',year:'numeric'})),
     prof.followers!=null&&esc(Number(prof.followers).toLocaleString())+' followers',prof.league&&esc(prof.league)+' league',st&&st.fide?'FIDE '+esc(st.fide):''].filter(Boolean);
   const vs=viewing&&MY?MY.games.filter(g=>g.opp.toLowerCase()===String(prof.username).toLowerCase()):[];
@@ -837,10 +837,14 @@ const LBK={rapid:'live_rapid',blitz:'live_blitz',bullet:'live_bullet',daily:'dai
 const LBN={rapid:'Rapid',blitz:'Blitz',bullet:'Bullet',daily:'Daily',puzzles:'Puzzles'};
 const Home={tc:null,world:null,near:{},busy:false,tok:0};
 const flag=u=>{const c=(String(u||'').split('/').pop()||'').toUpperCase();return /^[A-Z]{2}$/.test(c)&&!/^X/.test(c)?c:''};
-/* online status: Chess.com only gives last_online, so "online" = active in the last 10 minutes */
-const ONL={};const isOn=u=>{const x=ONL[String(u).toLowerCase()];return !!(x&&x.t&&Date.now()/1000-x.t<600)};
+/* online status: Chess.com's public data only has last_online, which lags behind (often by an hour or more),
+   so "online" = active in the last hour, or streaming live on Chess.com right now. */
+const ONL={},LIVE=new Set();let liveAt=0;
+const isOn=u=>{const k=String(u).toLowerCase();if(LIVE.has(k))return true;const x=ONL[k];return !!(x&&x.t&&Date.now()/1000-x.t<3600)};
+async function loadLive(){if(Date.now()-liveAt<120000)return;liveAt=Date.now();try{const d=await j('https://api.chess.com/pub/streamers');LIVE.clear();for(const s2 of d.streamers||[])if(s2.is_live)LIVE.add(s2.username.toLowerCase());
+  for(const el of document.querySelectorAll('.avw[data-on]'))el.classList.toggle('on',isOn(el.dataset.on))}catch(_){}}
 const setOn=(u,t)=>{ONL[String(u).toLowerCase()]={t:t||0,at:Date.now()};for(const el of document.querySelectorAll('.avw[data-on]'))if(el.dataset.on===String(u).toLowerCase())el.classList.toggle('on',isOn(u))};
-const avw=(u,inner)=>`<span class="avw${isOn(u)?' on':''}" data-on="${esc(String(u).toLowerCase())}">${inner}<i class="ondot" title="Online now"></i></span>`;
+const avw=(u,inner)=>`<span class="avw${isOn(u)?' on':''}" data-on="${esc(String(u).toLowerCase())}">${inner}<i class="ondot" title="Online: active in the last hour"></i></span>`;
 async function checkOnline(names,tok){const todo=names.filter(u=>{const x=ONL[u.toLowerCase()];return !x||Date.now()-x.at>120000});
   const work=async()=>{while(todo.length&&tok()){const u=todo.shift();try{const pr=await j(API+encodeURIComponent(u.toLowerCase()));setOn(u,pr.last_online)}catch(_){setOn(u,0)}}};
   await Promise.all([work(),work(),work(),work()])}
@@ -874,7 +878,7 @@ function renderLevel(tc){
   draw();if(!Home.ro){Home.ro=new ResizeObserver(()=>{const s2=$('#distSvg');if(s2&&Home.redraw)Home.redraw()});Home.ro.observe($('#lvl'))}Home.redraw=draw;
 }
 Home.render=async function(){
-  if(S.user)ONL[S.user]={t:Date.now()/1000,at:Date.now()};
+  if(S.user)ONL[S.user]={t:Date.now()/1000,at:Date.now()};loadLive();
   if(document.body.dataset.view!=='home'||!me||!me.chess)return;
   if(!this.tcUser){const n={};for(const g of S.games)n[g.tc]=(n[g.tc]||0)+1;this.tc=Object.keys(n).filter(k=>LBK[k]).sort((a,b)=>n[b]-n[a])[0]||'rapid'}
   $('#lbTc').innerHTML=Object.keys(LBK).map(k=>`<button data-tc="${k}" aria-pressed="${k===this.tc}">${ICON[k]||''}${LBN[k]}</button>`).join('');
