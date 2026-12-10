@@ -75,7 +75,8 @@ function render(text){
 const lastFenIn=t=>{const all=[...String(t).matchAll(/\[board\]\s*([^\[\n]+?)\s*\[\/board\]/g)];return all.length?all[all.length-1][1].trim():null};
 function parseMap(t){const m=[...String(t).matchAll(/\[map\]([\s\S]*?)\[\/map\]/g)].pop();if(!m)return null;const out={};
   for(const line of m[1].split('\n')){const x=line.match(/^\s*(.+?)\s+[█░#.]+\s+(\d)\/5/);if(x)out[x[1].trim()]=+x[2]}return Object.keys(out).length?out:null}
-const unitPct=u=>{const lv=L.sessions[u.id]&&L.sessions[u.id].levels||{};const vals=u.skills.map(s=>{const k=Object.keys(lv).find(x=>x.toLowerCase().startsWith(s.toLowerCase().slice(0,14)));return k?lv[k]:0});return Math.round(100*vals.reduce((a,b)=>a+b,0)/(u.skills.length*4))};
+const findLv=(lv,s)=>{const a=s.toLowerCase();return Object.keys(lv||{}).find(x=>{const b=x.toLowerCase();return b.length>=6&&(a.startsWith(b)||b.startsWith(a.slice(0,14)))})};
+const unitPct=u=>{const lv=L.sessions[u.id]&&L.sessions[u.id].levels||{};const vals=u.skills.map(s=>{const k=findLv(lv,s);return k?lv[k]:0});return Math.round(100*vals.reduce((a,b)=>a+b,0)/(u.skills.length*4))};
 
 /* ---------- data ---------- */
 async function loadBilling(){const c=sb();if(!c)return null;const{data}=await c.from('billing').select('plan,credits,status,period_end').maybeSingle();L.billing=data||{plan:'free',credits:50};return L.billing}
@@ -136,7 +137,7 @@ function drawLog(){const log=$('#lLog');if(!log)return;
   log.innerHTML=L.msgs.map(m=>m.role==='assistant'?`<div class="bub t">${render(m.content)}</div>`:`<div class="bub u">${esc(m.show??m.content)}</div>`).join('')+(L.busy?'<div class="typing">Tutor is thinking…</div>':'');
   log.scrollTop=log.scrollHeight}
 function drawSkills(){const el=$('#lSkills');if(!el||!L.unit)return;
-  el.innerHTML=L.unit.skills.map(s=>{const k=Object.keys(L.levels).find(x=>x.toLowerCase().startsWith(s.toLowerCase().slice(0,14)));const v=k?L.levels[k]:0;return `<div class="r"><span>${esc(s)}</span><span class="bar" style="background:linear-gradient(90deg,var(--gold) ${v*20}%,var(--line) 0)"></span><span>${v}/5</span></div>`}).join('')}
+  el.innerHTML=L.unit.skills.map(s=>{const k=findLv(L.levels,s);const v=k?L.levels[k]:0;return `<div class="r"><span>${esc(s)}</span><span class="bar" style="background:linear-gradient(90deg,var(--gold) ${v*20}%,var(--line) 0)"></span><span>${v}/5</span></div>`}).join('')}
 async function showFen(fen){
   try{const c=new Chess();if(!c.load(fen)){L.lastFen=null;return}L.lastFen=c.fen();L.flip=false;L.board.flip=c.turn()==='b';L.board.set(c,null,[]);
     $('#lBoardH').textContent=(c.turn()==='w'?'White':'Black')+' to move. Move a piece to answer with that move.';
