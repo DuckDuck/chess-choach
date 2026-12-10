@@ -33,6 +33,7 @@ const css=`
 .bub.t{background:#0b1324;border:1px solid #1d2a48;align-self:flex-start}
 .bub.u{background:var(--green);color:#fff;align-self:flex-end}
 .bub pre.map{margin:8px 0;padding:8px 10px;background:#05070c;border:1px solid #1d2a48;color:#cfdcff;font:14px/1.45 Consolas,'DejaVu Sans Mono','Cascadia Mono',Menlo,monospace;overflow:auto;white-space:pre}
+.bub pre.map i{display:inline-block;width:.62em;height:.95em;vertical-align:-.12em;margin-right:1px}.bub pre.map .mf{background:var(--gold)}.bub pre.map .me{background:#1d2a48}
 .bub .fenb{display:inline-flex;margin:6px 0;cursor:pointer}
 .bub .note{color:var(--mute);font-size:16px}
 .mini{display:grid;grid-template-columns:repeat(8,22px);grid-template-rows:repeat(8,22px);border:1px solid #2a3c66}
@@ -66,7 +67,7 @@ function render(text){
   // tutor text -> html: [map] blocks, [board] FENs, plain text
   let h='';const re=/\[map\]([\s\S]*?)\[\/map\]|\[board\]\s*([^\[\n]+?)\s*\[\/board\]/g;let i=0,m;
   while((m=re.exec(text))){h+=esc(text.slice(i,m.index));
-    if(m[1]!=null)h+=`<pre class="map">${esc(m[1].replace(/^\n|\n$/g,''))}</pre>`;
+    if(m[1]!=null)h+=`<pre class="map">${esc(m[1].replace(/^\n|\n$/g,'')).replace(/█/g,'<i class="mf"></i>').replace(/░/g,'<i class="me"></i>')}</pre>`;
     else h+=`<span class="fenb" data-fen="${esc(m[2])}" title="Show on the big board">${mini(m[2],L.flip)}</span>`;
     i=re.lastIndex}
   return h+esc(text.slice(i));
@@ -135,7 +136,7 @@ function drawLog(){const log=$('#lLog');if(!log)return;
   log.innerHTML=L.msgs.map(m=>m.role==='assistant'?`<div class="bub t">${render(m.content)}</div>`:`<div class="bub u">${esc(m.show??m.content)}</div>`).join('')+(L.busy?'<div class="typing">Tutor is thinking…</div>':'');
   log.scrollTop=log.scrollHeight}
 function drawSkills(){const el=$('#lSkills');if(!el||!L.unit)return;
-  el.innerHTML=L.unit.skills.map(s=>{const k=Object.keys(L.levels).find(x=>x.toLowerCase().startsWith(s.toLowerCase().slice(0,14)));const v=k?L.levels[k]:0;return `<div class="r"><span>${esc(s)}</span><span class="bar"><i style="width:${v*20}%"></i></span><span>${v}/5</span></div>`}).join('')}
+  el.innerHTML=L.unit.skills.map(s=>{const k=Object.keys(L.levels).find(x=>x.toLowerCase().startsWith(s.toLowerCase().slice(0,14)));const v=k?L.levels[k]:0;return `<div class="r"><span>${esc(s)}</span><span class="bar" style="background:linear-gradient(90deg,var(--gold) ${v*20}%,var(--line) 0)"></span><span>${v}/5</span></div>`}).join('')}
 async function showFen(fen){
   try{const c=new Chess();if(!c.load(fen)){L.lastFen=null;return}L.lastFen=c.fen();L.flip=false;L.board.flip=c.turn()==='b';L.board.set(c,null,[]);
     $('#lBoardH').textContent=(c.turn()==='w'?'White':'Black')+' to move. Move a piece to answer with that move.';
