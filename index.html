@@ -333,7 +333,7 @@ a{color:#6f9bff}
    For real accounts that work on any device, paste your Supabase project URL and anon key here
    (Supabase dashboard → Project Settings → API). */
 const SUPABASE_URL='https://lobevnuokyvhgcejdznh.supabase.co';
-const SUPABASE_ANON_KEY='';
+const SUPABASE_ANON_KEY='sb_publishable_iLcg2q98gp7mM71PWU8xYQ_yxFLfi5L'; // publishable key: safe to be public (tables are protected by row-level security)
 
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -378,7 +378,7 @@ let Store=LocalStore,me=null,editing=false;
 
 async function initStore(){
   if(!SUPABASE_URL||!SUPABASE_ANON_KEY)return;
-  await new Promise((ok,bad)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';s.onload=ok;s.onerror=()=>bad(new Error('Could not load the account service.'));document.head.appendChild(s)});
+  await new Promise((ok,bad)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js';s.onload=ok;s.onerror=()=>bad(new Error('Could not load the account service.'));document.head.appendChild(s)});
   Store=SupaStore(window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY));
 }
 
