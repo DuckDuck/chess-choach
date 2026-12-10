@@ -520,5 +520,8 @@ async function posAnswer(kind){
   return null;
 }
 
-window.Lab={pickUser:u=>openPicker(u).catch(()=>{}),posAnswer,mode:()=>root&&!root.hidden?mode:'',setGames:(g,u)=>{Pk.mine=(g||[]).filter(x=>x.pgn);Pk.user=u||''},reviewGame,pick:()=>openPicker(null).catch(()=>{}),review:d=>openReview(d).catch(()=>{}),analyze:f=>openAnalyze(f).catch(()=>{}),play:()=>openPlay().catch(()=>{}),close};
+/* ---------- shared helpers for the course ---------- */
+async function evaluate(fen,depth=13){await loadChess();const c=new Chess();if(!c.load(fen))return{bad:true};const t=terminal(c);if(t)return{over:c.in_checkmate()?'checkmate':'draw',e:t};
+  const r=await Eng.search({fen,depth});if(!r)return null;const L=r.lines[0]||{cp:0,mate:null};return{best:r.best,bestSan:uciToSan(fen,r.best),e:{cp:L.cp,mate:L.mate},txt:evTxt(L),pv:pvSan(fen,L.pv||[],6)}}
+window.Lab={loadChess,makeBoard:(el,o)=>Board(el,o),setBar,evaluate,evTxt,evWp,pickUser:u=>openPicker(u).catch(()=>{}),posAnswer,mode:()=>root&&!root.hidden?mode:'',setGames:(g,u)=>{Pk.mine=(g||[]).filter(x=>x.pgn);Pk.user=u||''},reviewGame,pick:()=>openPicker(null).catch(()=>{}),review:d=>openReview(d).catch(()=>{}),analyze:f=>openAnalyze(f).catch(()=>{}),play:()=>openPlay().catch(()=>{}),close};
 })();

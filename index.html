@@ -106,7 +106,7 @@ body.open #scrim{opacity:1;pointer-events:auto}body.open #side{transform:none;bo
 .who img{width:clamp(88px,12vw,120px);height:clamp(88px,12vw,120px);border-radius:2px;background:var(--sq);object-fit:cover}
 </style>
 <nav class="bar"><div class="wrap">
-  <div class="views seg" id="views" role="tablist" aria-label="Pages" hidden><button data-v="home">⌂ Home</button><button data-v="stats">▤ My stats</button><button data-v="watch">▶ Watch live</button></div>
+  <div class="views seg" id="views" role="tablist" aria-label="Pages" hidden><button data-v="home">⌂ Home</button><button data-v="learn">🎓 Learn</button><button data-v="stats">▤ My stats</button><button data-v="watch">▶ Watch live</button></div>
   <div id="acctBox"></div>
 </div></nav>
 <div id="scrim"></div>
@@ -201,6 +201,9 @@ td.n,th.n{text-align:right;white-space:nowrap}
 body[data-view=home] #out,body[data-view=home] #who,body[data-view=home] #status{display:none!important}
 body[data-view=watch] #out,body[data-view=watch] #who,body[data-view=watch] #status,body[data-view=watch] #home{display:none!important}
 body:not([data-view=watch]) #watch{display:none!important}
+body[data-view=learn] #out,body[data-view=learn] #who,body[data-view=learn] #status,body[data-view=learn] #home{display:none!important}
+body:not([data-view=learn]) #learn{display:none!important}
+body[data-view=learn] main.band{padding-block:0}
 body[data-view=watch] main.band{padding-block:0}
 .wctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.wq{min-height:40px;width:220px;font-size:19px}
 .wgrid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
@@ -278,6 +281,7 @@ a{color:#6f9bff}
     <section class="card"><div class="lbh"><h3>Around your level</h3><span class="mute small" id="lbNearSt"></span></div><p class="mute small" style="margin:0 0 8px">Players you've faced recently, ranked by their current rating, with you in the list.</p><div class="lb" id="lbNear"></div></section>
   </div>
 </div></section>
+<section id="learn" class="band" hidden><div class="wrap"><div id="learnBody"></div></div></section>
 <section id="watch" class="band" hidden><div class="wrap">
   <div class="hhead"><div><h2 style="margin:0">Watch live chess</h2><p class="mute small" style="margin:2px 0 0" id="wSt">Chess.com streamers who are live right now.</p></div>
     <div class="wctl"><div class="seg" id="wPlat" role="group" aria-label="Platform"><button data-p="all" aria-pressed="true">All</button><button data-p="twitch">Twitch</button><button data-p="youtube">YouTube</button></div><input id="wQ" class="wq" placeholder="Search streamers" aria-label="Search streamers"></div></div>
@@ -319,7 +323,9 @@ a{color:#6f9bff}
 <dialog id="prof" aria-label="Player profile"><div class="pf" id="pfBody"></div></dialog>
 <footer class="band mute small"><div class="wrap">Data from the <a href="https://www.chess.com/news/view/published-data-api">Chess.com Published-Data API</a>. Recent games can take a few minutes to appear there.</div></footer>
 
-<script src="lab.js?v=12"></script>
+<script src="lab.js?v=13"></script>
+<script src="course-data.js?v=1"></script>
+<script src="course.js?v=1"></script>
 <script>
 {
 /* ===== ACCOUNTS =====
@@ -357,7 +363,7 @@ const LocalStore={
 };
 
 function SupaStore(sb){return{
-  remote:true,
+  remote:true,sb,
   async current(){const {data:{session}}=await sb.auth.getSession();if(!session)return null;
     const {data,error}=await sb.from('profiles').select('chess_username,verified').eq('id',session.user.id).maybeSingle();
     if(error)console.warn(error);return {email:session.user.email,chess:data?data.chess_username||'':'',verified:!!(data&&data.verified)}},
@@ -387,7 +393,7 @@ function renderAcct(){
     box.innerHTML=`<button class="btn ghost" id="li">Log in</button><button class="btn" id="su">Sign up</button>`;
   }
   $('#welcome').hidden=!!me;
-  const linked=!!(me&&me.chess);$('#views').hidden=!linked;$('#home').hidden=!linked;$('#watch').hidden=!linked;
+  const linked=!!(me&&me.chess);$('#views').hidden=!linked;$('#home').hidden=!linked;$('#watch').hidden=!linked;$('#learn').hidden=!linked;
   if(linked&&!document.body.dataset.view){let v='home';try{v=localStorage.getItem('cc_view')||'home'}catch(_){}setView(v)}
   if(!linked)delete document.body.dataset.view;
   if(!me||!me.chess){$('#out').hidden=true;$('#who').innerHTML=''}
@@ -849,7 +855,7 @@ async function checkOnline(names,tok){const todo=names.filter(u=>{const x=ONL[u.
   const work=async()=>{while(todo.length&&tok()){const u=todo.shift();try{const pr=await j(API+encodeURIComponent(u.toLowerCase()));setOn(u,pr.last_online)}catch(_){setOn(u,0)}}};
   await Promise.all([work(),work(),work(),work()])}
 const lbRow=(o)=>`<button class="lbr${o.you?' you':''}${o.rank<=3&&o.world?' top3':''}" data-u="${esc(o.username)}"><span class="rk">#${esc(o.rank)}</span>${avw(o.username,o.avatar?`<img src="${esc(o.avatar)}" alt="" loading="lazy">`:av(o.username))}<span class="nm">${o.title?`<span class="ttl">${esc(o.title)}</span>`:''}${esc(o.username)}${o.flag?`<span class="flag">${o.flag}</span>`:''}${o.sub?`<small>${esc(o.sub)}</small>`:''}</span><span class="sc">${esc(o.score??'—')}${o.extra?`<small>${o.extra}</small>`:''}</span></button>`;
-function setView(v,keep){if(!keep&&S.viewing)backToMine();document.body.dataset.view=v;for(const b of $('#views').children)b.setAttribute('aria-pressed',b.dataset.v===v&&!keep);try{localStorage.setItem('cc_view',v)}catch(_){}if(v==='home')Home.render();if(v==='stats'&&S.games.length)drawChart();if(v==='watch')Watch.start();else if(Watch.cur||Watch.timer)Watch.stop()}
+function setView(v,keep){if(!keep&&S.viewing)backToMine();document.body.dataset.view=v;for(const b of $('#views').children)b.setAttribute('aria-pressed',b.dataset.v===v&&!keep);try{localStorage.setItem('cc_view',v)}catch(_){}if(v==='home')Home.render();if(v==='stats'&&S.games.length)drawChart();if(v==='watch')Watch.start();if(v==='learn'&&window.Learn)Learn.show();else if(Watch.cur||Watch.timer)Watch.stop()}
 $('#views').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setView(b.dataset.v)});
 /* Estimated share of Chess.com players at or below a rating. Anchored to figures players have reported
    from Chess.com's own stats pages (≈2024–25): median ≈400, 1000 ≈ 81st pct, 1200–1250 ≈ 90th, 1500 ≈ 95th,
@@ -947,6 +953,15 @@ $('#prof').addEventListener('click',e=>{if(e.target.id==='prof')e.target.close()
 $('#lbTc').addEventListener('click',e=>{const b=e.target.closest('button');if(b){Home.tc=b.dataset.tc;Home.tcUser=true;Home.render()}});
 document.getElementById('home').addEventListener('click',e=>{const b=e.target.closest('.lbr');if(b)openPlayer(b.dataset.u)});
 document.addEventListener('click',e=>{if(e.target.closest('#backMine'))backToMine()});
+/* bridge for course.js */
+window.CC={
+  sb:()=>Store.remote?Store.sb:null,
+  mine:()=>S.viewing?MY:S,
+  rating(){const d=this.mine();if(!d||!d.stats)return null;const n={};for(const g of d.games||[])n[g.tc]=(n[g.tc]||0)+1;const tc=Object.keys(n).sort((a,b)=>n[b]-n[a])[0]||'rapid';const x=d.stats['chess_'+tc];return x&&x.last?x.last.rating:null},
+  insights:()=>Coach.ins||[],
+  summary(){const d=this.mine();if(!d||!d.stats)return'';const r=['rapid','blitz','bullet','daily'].filter(k=>d.stats['chess_'+k]&&d.stats['chess_'+k].last).map(k=>`${k} ${d.stats['chess_'+k].last.rating}`).join(', ');
+    return `Chess.com ${d.user}: ${r||'no ratings yet'}. ${d.games?d.games.length+' recent games. ':''}Coach findings: ${(Coach.ins||[]).slice(0,4).map(x=>x.h).join(' ')}`.slice(0,580)}
+};
 function reviewGame(g){if(g&&window.Lab)Lab.reviewGame(g)}
 const svg=$('#chart'),tip=$('#ctip');
 let CH=null,cN=0,animKey='',hovI=-1;
