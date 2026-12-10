@@ -32,7 +32,7 @@ const css=`
 .bub{max-width:92%;padding:10px 12px;font-size:21px;line-height:1.3;white-space:pre-wrap;overflow-wrap:anywhere}
 .bub.t{background:#0b1324;border:1px solid #1d2a48;align-self:flex-start}
 .bub.u{background:var(--green);color:#fff;align-self:flex-end}
-.bub pre.map{margin:8px 0;padding:8px 10px;background:#05070c;border:1px solid #1d2a48;color:#cfdcff;font:inherit;font-size:19px;overflow:auto;white-space:pre}
+.bub pre.map{margin:8px 0;padding:8px 10px;background:#05070c;border:1px solid #1d2a48;color:#cfdcff;font:14px/1.45 Consolas,'DejaVu Sans Mono','Cascadia Mono',Menlo,monospace;overflow:auto;white-space:pre}
 .bub .fenb{display:inline-flex;margin:6px 0;cursor:pointer}
 .bub .note{color:var(--mute);font-size:16px}
 .mini{display:grid;grid-template-columns:repeat(8,22px);grid-template-rows:repeat(8,22px);border:1px solid #2a3c66}
@@ -48,8 +48,8 @@ const css=`
 #learn .board{width:min(440px,100%)}
 #learn .sq .pc{font-size:calc(min(440px,90vw)/8*.78)}
 .lskills{display:grid;gap:6px;font-size:19px}
-.lskills .r{display:grid;grid-template-columns:minmax(0,1fr) 90px 2.5em;gap:8px;align-items:center}
-.lskills .bar{height:10px;background:var(--line)}.lskills .bar i{display:block;height:100%;background:var(--gold)}
+.lskills .r{display:grid;grid-template-columns:minmax(0,1fr) 80px 3em;gap:10px;align-items:center}.lskills .r>span:last-child{text-align:right;white-space:nowrap}
+.lskills .bar{display:block;height:10px;background:var(--line)}.lskills .bar i{display:block;height:100%;background:var(--gold)}
 .paywall{border:1px solid var(--gold);background:#0d1830;padding:16px;display:grid;gap:8px}
 .paywall b{font-size:26px;font-weight:400}
 .qbtns{display:flex;flex-wrap:wrap;gap:6px}.qbtns button{background:#05070c;border:1px solid #1d2a48;color:var(--ink);min-height:34px;padding:0 10px;font-size:17px;cursor:pointer}
